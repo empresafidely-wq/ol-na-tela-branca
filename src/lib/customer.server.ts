@@ -64,6 +64,28 @@ function setCustomerCookie(slug: string, token: string) {
   setResponseHeader("Referrer-Policy", "no-referrer");
 }
 
+function createServiceFetch(serverKey: string): typeof fetch {
+  return (input, init) => {
+    const headers = new Headers(
+      typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined,
+    );
+    if (init?.headers) {
+      new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+    }
+
+    // Supabase's new secret keys are opaque API keys, not JWTs. The default
+    // client would send them as Bearer tokens, which makes RPC calls fail.
+    if (
+      (serverKey.startsWith("sb_secret_") || serverKey.startsWith("sb_publishable_")) &&
+      headers.get("Authorization") === `Bearer ${serverKey}`
+    ) {
+      headers.delete("Authorization");
+    }
+    headers.set("apikey", serverKey);
+    return fetch(input, { ...init, headers });
+  };
+}
+
 async function serviceClient(): Promise<SupabaseClient | null> {
   if (!configured()) return null;
   const url = process.env["SUPABASE_URL"];
@@ -71,6 +93,7 @@ async function serviceClient(): Promise<SupabaseClient | null> {
   if (!url || !serverKey) return null;
   const { createClient } = await import("@supabase/supabase-js");
   return createClient(url, serverKey, {
+    global: { fetch: createServiceFetch(serverKey) },
     auth: { persistSession: false, autoRefreshToken: false },
   }) as unknown as SupabaseClient;
 }
