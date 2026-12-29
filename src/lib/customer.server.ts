@@ -110,9 +110,11 @@ export const getPublicStore = createServerFn({ method: "GET" })
       "public_store_card",
       { p_slug: data.slug },
     );
+    // PostgREST returns table-valued RPCs as arrays, even when the slug matches one row.
+    const storeRow = Array.isArray(store) ? store[0] : store;
     return {
       configured: true as const,
-      store: (error ? null : store) as {
+      store: (error || !storeRow ? null : storeRow) as {
         store_name: string;
         store_slug: string;
         brand_color: string;
