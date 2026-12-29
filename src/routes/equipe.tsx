@@ -128,9 +128,9 @@ function TeamPage() {
                 role="status"
                 className="mt-3 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-950"
               >
-                Convites por e-mail estão desativados. Configure `SUPABASE_SERVICE_ROLE_KEY` somente
-                como segredo do servidor e o envio de e-mail do Supabase. Não use uma variável
-                `VITE_`.
+                Convites por e-mail estão desativados. Configure `CARIMBOU_SUPABASE_SECRET_KEY`
+                somente como segredo do servidor e o envio de e-mail do Supabase. Não use uma
+                variável `VITE_`.
               </p>
             )}
             {notice && (

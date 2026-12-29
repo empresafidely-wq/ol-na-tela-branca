@@ -10,7 +10,7 @@
 ## O que ainda depende de configuração ou implementação
 
 - A migration `20261229000300_access_and_operations.sql` está no repositório, mas ainda precisa ser aplicada e validada no projeto Supabase conectado.
-- `SUPABASE_SERVICE_ROLE_KEY` não está configurada no ambiente observado. Cadastro de cliente, recuperação e convite por e-mail ficam indisponíveis até existir somente como segredo no servidor; a interface informa isso.
+- `CARIMBOU_SUPABASE_SECRET_KEY` ainda precisa ser configurada na Lovable. Cadastro de cliente, recuperação e convite por e-mail ficam indisponíveis até existir somente como segredo no servidor; a interface informa isso.
 - Stripe Checkout e webhook verificado não estão implementados. Somente o teste grátis está disponível e a tela informa que cobrança está desativada.
 - QR em arquivo para impressão e leitura do QR pela câmera ainda faltam; o endereço do QR e a busca manual estão disponíveis.
 - Privacidade e termos são rascunhos operacionais que precisam de revisão antes da publicação.
@@ -27,7 +27,7 @@
 ## Próximos passos para ativar
 
 1. No Supabase existente, confira o histórico e aplique somente migrations ainda não aplicadas, em ordem.
-2. Configure `SUPABASE_SERVICE_ROLE_KEY` apenas nos segredos do servidor usado pela publicação e teste cadastro e recuperação.
+2. Configure `CARIMBOU_SUPABASE_SECRET_KEY` apenas nos segredos do servidor usado pela publicação e teste cadastro e recuperação.
 3. Para convites, confira também o envio de e-mail do Supabase.
 4. Antes de cobrar, implementar Checkout e webhook Stripe em modo de teste.
 5. Implementar QR imprimível e leitura por câmera e testar em aparelhos reais.

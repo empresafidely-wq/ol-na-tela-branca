@@ -9,7 +9,7 @@ export const getOptionalFeatureStatus = createServerFn({ method: "GET" }).handle
   teamInviteEnabled: Boolean(
     process.env["SUPABASE_URL"] &&
     process.env["SUPABASE_PUBLISHABLE_KEY"] &&
-    process.env["SUPABASE_SERVICE_ROLE_KEY"],
+    (process.env["CARIMBOU_SUPABASE_SECRET_KEY"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"]),
   ),
   stripeTestEnabled: Boolean(
     process.env["STRIPE_SECRET_KEY"]?.startsWith("sk_test_") &&
@@ -30,7 +30,8 @@ export const inviteStaff = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const url = process.env["SUPABASE_URL"];
     const publicKey = process.env["SUPABASE_PUBLISHABLE_KEY"];
-    const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+    const serviceKey =
+      process.env["CARIMBOU_SUPABASE_SECRET_KEY"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"];
     if (!url || !publicKey || !serviceKey) return { enabled: false as const };
     const { createClient } = await import("@supabase/supabase-js");
     const caller = createClient(url, publicKey, {

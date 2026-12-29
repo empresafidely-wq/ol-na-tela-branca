@@ -16,7 +16,7 @@ Para habilitar cadastro do cliente, cookie de sessão, pedido de carimbo pelo ca
 
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY`
+- `CARIMBOU_SUPABASE_SECRET_KEY` (Lovable rejeita nomes que começam com `SUPABASE_`)
 
 Nunca use `VITE_` em uma chave privada, nem coloque a chave de serviço no navegador ou no Git. Sem ela, as ações de cliente permanecem desativadas com aviso.
 

@@ -23,7 +23,7 @@ Em Mensagens, escolha um modelo. Promoções aparecem somente para quem aceitou 
 
 ## Equipe
 
-O dono pode remover o acesso de atendentes. Convites por e-mail ficam desativados enquanto `SUPABASE_SERVICE_ROLE_KEY` e o envio de e-mail não estiverem configurados.
+O dono pode remover o acesso de atendentes. Convites por e-mail ficam desativados enquanto `CARIMBOU_SUPABASE_SECRET_KEY` e o envio de e-mail não estiverem configurados.
 
 ## Importante
 

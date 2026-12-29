@@ -20,10 +20,10 @@ const recoverySchema = z.object({
 const accessTokenSchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/i) });
 
 function configured() {
+  const serverKey =
+    process.env["CARIMBOU_SUPABASE_SECRET_KEY"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"];
   return Boolean(
-    process.env["SUPABASE_URL"] &&
-    process.env["SUPABASE_PUBLISHABLE_KEY"] &&
-    process.env["SUPABASE_SERVICE_ROLE_KEY"],
+    process.env["SUPABASE_URL"] && process.env["SUPABASE_PUBLISHABLE_KEY"] && serverKey,
   );
 }
 
@@ -73,8 +73,14 @@ function setCustomerCookie(slug: string, token: string) {
 
 async function serviceClient(): Promise<SupabaseClient | null> {
   if (!configured()) return null;
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  return supabaseAdmin as unknown as SupabaseClient;
+  const url = process.env["SUPABASE_URL"];
+  const serverKey =
+    process.env["CARIMBOU_SUPABASE_SECRET_KEY"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  if (!url || !serverKey) return null;
+  const { createClient } = await import("@supabase/supabase-js");
+  return createClient(url, serverKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  }) as unknown as SupabaseClient;
 }
 
 async function consumeLimit(
