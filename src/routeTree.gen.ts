@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
 import { Route as CriarRouteImport } from './routes/criar'
@@ -24,10 +25,16 @@ import { Route as AcessoTokenRouteImport } from './routes/acesso.$token'
 import { Route as CSlugRouteImport } from './routes/c.$slug'
 import { Route as CartaoSlugRouteImport } from './routes/cartao.$slug'
 import { Route as QCodigoRouteImport } from './routes/q.$codigo'
+import { Route as ApiMercadopagoWebhookRouteImport } from './routes/api/mercadopago/webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClientesRoute = ClientesRouteImport.update({
@@ -100,9 +107,15 @@ const QCodigoRoute = QCodigoRouteImport.update({
   path: '/q/$codigo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMercadopagoWebhookRoute = ApiMercadopagoWebhookRouteImport.update({
+  id: '/api/mercadopago/webhook',
+  path: '/api/mercadopago/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/clientes': typeof ClientesRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/criar': typeof CriarRoute
@@ -117,9 +130,11 @@ export interface FileRoutesByFullPath {
   '/c/$slug': typeof CSlugRoute
   '/cartao/$slug': typeof CartaoSlugRoute
   '/q/$codigo': typeof QCodigoRoute
+  '/api/mercadopago/webhook': typeof ApiMercadopagoWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/clientes': typeof ClientesRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/criar': typeof CriarRoute
@@ -134,10 +149,12 @@ export interface FileRoutesByTo {
   '/c/$slug': typeof CSlugRoute
   '/cartao/$slug': typeof CartaoSlugRoute
   '/q/$codigo': typeof QCodigoRoute
+  '/api/mercadopago/webhook': typeof ApiMercadopagoWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/clientes': typeof ClientesRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/criar': typeof CriarRoute
@@ -152,11 +169,13 @@ export interface FileRoutesById {
   '/c/$slug': typeof CSlugRoute
   '/cartao/$slug': typeof CartaoSlugRoute
   '/q/$codigo': typeof QCodigoRoute
+  '/api/mercadopago/webhook': typeof ApiMercadopagoWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/clientes'
     | '/configuracoes'
     | '/criar'
@@ -171,9 +190,11 @@ export interface FileRouteTypes {
     | '/c/$slug'
     | '/cartao/$slug'
     | '/q/$codigo'
+    | '/api/mercadopago/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/admin'
     | '/clientes'
     | '/configuracoes'
     | '/criar'
@@ -188,9 +209,11 @@ export interface FileRouteTypes {
     | '/c/$slug'
     | '/cartao/$slug'
     | '/q/$codigo'
+    | '/api/mercadopago/webhook'
   id:
     | '__root__'
     | '/'
+    | '/admin'
     | '/clientes'
     | '/configuracoes'
     | '/criar'
@@ -205,10 +228,12 @@ export interface FileRouteTypes {
     | '/c/$slug'
     | '/cartao/$slug'
     | '/q/$codigo'
+    | '/api/mercadopago/webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
   ClientesRoute: typeof ClientesRoute
   ConfiguracoesRoute: typeof ConfiguracoesRoute
   CriarRoute: typeof CriarRoute
@@ -223,6 +248,7 @@ export interface RootRouteChildren {
   CSlugRoute: typeof CSlugRoute
   CartaoSlugRoute: typeof CartaoSlugRoute
   QCodigoRoute: typeof QCodigoRoute
+  ApiMercadopagoWebhookRoute: typeof ApiMercadopagoWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -232,6 +258,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/clientes': {
@@ -332,11 +365,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QCodigoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mercadopago/webhook': {
+      id: '/api/mercadopago/webhook'
+      path: '/api/mercadopago/webhook'
+      fullPath: '/api/mercadopago/webhook'
+      preLoaderRoute: typeof ApiMercadopagoWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
   ClientesRoute: ClientesRoute,
   ConfiguracoesRoute: ConfiguracoesRoute,
   CriarRoute: CriarRoute,
@@ -351,6 +392,7 @@ const rootRouteChildren: RootRouteChildren = {
   CSlugRoute: CSlugRoute,
   CartaoSlugRoute: CartaoSlugRoute,
   QCodigoRoute: QCodigoRoute,
+  ApiMercadopagoWebhookRoute: ApiMercadopagoWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,0 +1,411 @@
+import { useEffect, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { appSupabase } from "@/lib/supabase-app";
+import {
+  loadAdminDashboard,
+  savePlatformTrialDays,
+  updatePlatformStore,
+} from "@/lib/platform.server";
+
+export const Route = createFileRoute("/admin")({ component: AdminPage });
+
+type AdminDashboard = {
+  authorized: true;
+  adminEmail: string;
+  settings: { trialDays: number; monthlyPrice: number };
+  metrics: {
+    stores: number;
+    trial: number;
+    paid: number;
+    activeCustomers: number;
+    receivedThisMonth: number;
+  };
+  stores: {
+    id: string;
+    name: string;
+    slug: string;
+    business_type: string;
+    owner_id: string;
+    ownerEmail: string;
+    created_at: string;
+    subscription: {
+      store_id: string;
+      plan_key: string;
+      status: string;
+      trial_ends_at: string | null;
+      current_period_ends_at: string | null;
+      payment_method: string | null;
+    } | null;
+  }[];
+};
+type StoreEdit = { name: string; trialDays: string };
+
+function money(value: number) {
+  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+function AdminPage() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [accessToken, setAccessToken] = useState("");
+  const [dashboard, setDashboard] = useState<AdminDashboard | null>(null);
+  const [trialDays, setTrialDays] = useState("7");
+  const [edits, setEdits] = useState<Record<string, StoreEdit>>({});
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  async function load(token: string) {
+    setLoading(true);
+    const result = await loadAdminDashboard({ data: { accessToken: token } });
+    if ("authorized" in result && result.authorized) {
+      const data = result as unknown as AdminDashboard & { error?: string };
+      if (data.error) {
+        setDashboard(null);
+        setNotice(data.error);
+      } else {
+        setDashboard(data);
+        setTrialDays(String(data.settings.trialDays));
+        setEdits(
+          Object.fromEntries(
+            data.stores.map((store) => [
+              store.id,
+              { name: store.name, trialDays: String(data.settings.trialDays) },
+            ]),
+          ),
+        );
+        setNotice("");
+      }
+    } else {
+      setDashboard(null);
+      setNotice(
+        "Acesso não liberado. Entre com empresafidely@gmail.com e confirme se a migration de administração já foi aplicada no Supabase.",
+      );
+    }
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    let active = true;
+    void appSupabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      const token = data.session?.access_token ?? "";
+      if (token) {
+        setAccessToken(token);
+        void load(token);
+      } else setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function signIn(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setNotice("");
+    const { data, error } = await appSupabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
+    });
+    setBusy(false);
+    if (error || !data.session) {
+      setNotice(error?.message ?? "Não foi possível entrar.");
+      return;
+    }
+    const token = data.session.access_token;
+    setAccessToken(token);
+    await load(token);
+  }
+
+  async function saveTrialSettings(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    const result = await savePlatformTrialDays({
+      data: { accessToken, trialDays: Number(trialDays) },
+    });
+    setBusy(false);
+    setNotice(result.success ? "Padrão de teste grátis salvo para novas lojas." : result.message);
+    if (result.success) await load(accessToken);
+  }
+
+  async function saveStore(storeId: string) {
+    const edit = edits[storeId];
+    if (!edit) return;
+    const currentStore = dashboard?.stores.find((store) => store.id === storeId);
+    const trialEditable =
+      currentStore?.subscription && ["trial", "expired"].includes(currentStore.subscription.status);
+    setBusy(true);
+    const result = await updatePlatformStore({
+      data: {
+        accessToken,
+        storeId,
+        name: edit.name,
+        ...(trialEditable ? { trialDays: Number(edit.trialDays) } : {}),
+      },
+    });
+    setBusy(false);
+    setNotice(result.success ? "Loja atualizada." : result.message);
+    if (result.success) await load(accessToken);
+  }
+
+  async function signOut() {
+    await appSupabase.auth.signOut();
+    setDashboard(null);
+    setAccessToken("");
+    setPassword("");
+    setNotice("Sessão encerrada.");
+  }
+
+  return (
+    <main className="min-h-screen bg-[#f7f8fc] px-4 py-8 text-[#111a38] sm:px-6">
+      <div className="mx-auto max-w-6xl">
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <a href="/" className="text-xl font-extrabold text-[#14255c]">
+              Carimbou<span className="text-[#ff5c26]">.</span>
+            </a>
+            <p className="mt-1 text-sm text-slate-600">Administração da plataforma</p>
+          </div>
+          {dashboard && (
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-[#14255c]"
+            >
+              Sair
+            </button>
+          )}
+        </header>
+
+        {loading ? (
+          <p role="status" className="mt-8 rounded-2xl bg-white p-5 text-slate-600">
+            Carregando…
+          </p>
+        ) : !dashboard ? (
+          <section className="mx-auto mt-10 max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+              Acesso restrito
+            </p>
+            <h1 className="mt-2 text-2xl font-extrabold text-[#14255c]">
+              Entrar como administrador
+            </h1>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              Use a conta autorizada para acompanhar lojas, clientes e pagamentos.
+            </p>
+            <form onSubmit={signIn} className="mt-6 space-y-4">
+              <label className="block text-sm font-semibold text-[#14255c]">
+                E-mail
+                <input
+                  type="email"
+                  autoComplete="username"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                  className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4"
+                />
+              </label>
+              <label className="block text-sm font-semibold text-[#14255c]">
+                Senha
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  required
+                  className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4"
+                />
+              </label>
+              <button
+                disabled={busy}
+                className="min-h-12 w-full rounded-xl bg-[#14255c] px-4 font-bold text-white disabled:opacity-60"
+              >
+                {busy ? "Entrando…" : "Entrar"}
+              </button>
+            </form>
+            {notice && (
+              <p role="status" className="mt-4 rounded-xl bg-[#eef1fb] p-3 text-sm text-[#14255c]">
+                {notice}
+              </p>
+            )}
+          </section>
+        ) : (
+          <>
+            <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                  Visão geral
+                </p>
+                <h1 className="mt-1 text-3xl font-extrabold text-[#14255c]">Plataforma</h1>
+              </div>
+              <p className="text-sm text-slate-600">{dashboard.adminEmail}</p>
+            </div>
+
+            <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+              {[
+                ["Lojas", dashboard.metrics.stores],
+                ["Em teste grátis", dashboard.metrics.trial],
+                ["Planos ativos", dashboard.metrics.paid],
+                ["Plano mensal", money(dashboard.settings.monthlyPrice)],
+                ["Clientes nas lojas ativas", dashboard.metrics.activeCustomers],
+                ["Recebido neste mês", money(dashboard.metrics.receivedThisMonth)],
+              ].map(([label, value]) => (
+                <article
+                  key={String(label)}
+                  className="rounded-2xl border border-slate-200 bg-white p-4"
+                >
+                  <p className="text-sm text-slate-600">{label}</p>
+                  <p className="mt-2 text-2xl font-extrabold text-[#14255c]">{value}</p>
+                </article>
+              ))}
+            </section>
+
+            <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <h2 className="text-lg font-bold text-[#14255c]">Teste grátis padrão</h2>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Vale para novas lojas. Você também pode ajustar lojas em teste na lista.
+                  </p>
+                </div>
+                <form onSubmit={saveTrialSettings} className="flex items-end gap-2">
+                  <label className="text-sm font-semibold text-[#14255c]">
+                    Dias
+                    <input
+                      type="number"
+                      min={1}
+                      max={90}
+                      value={trialDays}
+                      onChange={(event) => setTrialDays(event.target.value)}
+                      className="mt-1 min-h-11 w-24 rounded-xl border border-slate-300 px-3"
+                    />
+                  </label>
+                  <button
+                    disabled={busy}
+                    className="min-h-11 rounded-xl bg-[#14255c] px-4 text-sm font-bold text-white disabled:opacity-60"
+                  >
+                    Salvar
+                  </button>
+                </form>
+              </div>
+            </section>
+
+            <section className="mt-6">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-bold text-[#14255c]">Lojistas</h2>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Nome, contato, situação do plano e prazo de teste.
+                  </p>
+                </div>
+                <span className="rounded-full bg-white px-3 py-1 text-sm font-semibold text-slate-600">
+                  {dashboard.stores.length} lojas
+                </span>
+              </div>
+              {dashboard.stores.length === 0 ? (
+                <p className="mt-3 rounded-2xl bg-white p-5 text-slate-600">
+                  Nenhuma loja cadastrada ainda.
+                </p>
+              ) : (
+                <ul className="mt-3 grid gap-3 lg:grid-cols-2">
+                  {dashboard.stores.map((store) => {
+                    const edit = edits[store.id] ?? {
+                      name: store.name,
+                      trialDays: String(dashboard.settings.trialDays),
+                    };
+                    const trialEditable =
+                      store.subscription &&
+                      ["trial", "expired"].includes(store.subscription.status);
+                    return (
+                      <li
+                        key={store.id}
+                        className="rounded-2xl border border-slate-200 bg-white p-5"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                              {store.business_type || "Loja"}
+                            </p>
+                            <h3 className="mt-1 text-lg font-bold text-[#14255c]">{store.name}</h3>
+                            <p className="mt-1 text-sm text-slate-600">
+                              {store.ownerEmail || "E-mail do dono indisponível"}
+                            </p>
+                            <p className="mt-1 text-xs text-slate-500">
+                              Criada em {new Date(store.created_at).toLocaleDateString("pt-BR")}
+                            </p>
+                          </div>
+                          <span className="rounded-full bg-[#eef1fb] px-3 py-1 text-xs font-bold text-[#14255c]">
+                            {store.subscription?.status ?? "sem plano"}
+                          </span>
+                        </div>
+                        {store.subscription?.trial_ends_at && (
+                          <p className="mt-3 text-sm text-slate-600">
+                            Teste até{" "}
+                            {new Date(store.subscription.trial_ends_at).toLocaleDateString("pt-BR")}
+                          </p>
+                        )}
+                        {store.subscription?.current_period_ends_at && (
+                          <p className="mt-1 text-sm text-slate-600">
+                            Plano até{" "}
+                            {new Date(store.subscription.current_period_ends_at).toLocaleDateString(
+                              "pt-BR",
+                            )}
+                          </p>
+                        )}
+                        <label className="mt-4 block text-sm font-semibold text-[#14255c]">
+                          Nome do estabelecimento
+                          <input
+                            value={edit.name}
+                            onChange={(event) =>
+                              setEdits((current) => ({
+                                ...current,
+                                [store.id]: { ...edit, name: event.target.value },
+                              }))
+                            }
+                            maxLength={80}
+                            className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3"
+                          />
+                        </label>
+                        {trialEditable && (
+                          <label className="mt-3 block text-sm font-semibold text-[#14255c]">
+                            Dias de teste a partir de hoje
+                            <input
+                              type="number"
+                              min={1}
+                              max={90}
+                              value={edit.trialDays}
+                              onChange={(event) =>
+                                setEdits((current) => ({
+                                  ...current,
+                                  [store.id]: { ...edit, trialDays: event.target.value },
+                                }))
+                              }
+                              className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3"
+                            />
+                          </label>
+                        )}
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void saveStore(store.id)}
+                          className="mt-3 min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-bold text-[#14255c] disabled:opacity-60"
+                        >
+                          Salvar alterações
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+            {notice && (
+              <p role="status" className="mt-4 rounded-xl bg-[#eef1fb] p-3 text-sm text-[#14255c]">
+                {notice}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

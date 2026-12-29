@@ -3,7 +3,7 @@
 ## Projeto Supabase existente
 
 1. Abra o projeto já conectado, com referência `fwyyvumycwfltuozezsi`.
-2. Confira o histórico de migrations e aplique, nessa ordem, somente as que ainda não constam como aplicadas: `20261229000100_carimbou_base.sql`, `20261229000200_customer_stamps.sql`, `20261229000300_access_and_operations.sql` e `20261229000400_authenticated_table_access.sql`.
+2. Confira o histórico de migrations e aplique, nessa ordem, somente as que ainda não constam como aplicadas: `20261229000100_carimbou_base.sql`, `20261229000200_customer_stamps.sql`, `20261229000300_access_and_operations.sql`, `20261229000400_authenticated_table_access.sql`, `20261229000500_customer_snapshot_volatile.sql` e `20261229000600_platform_admin_and_billing.sql`.
 3. Confirme RLS nas tabelas e teste com contas separadas de dono e atendente.
 4. Para criar acesso sem confirmação por e-mail, abra **Authentication → Sign In / Providers → Email** e desligue **Confirm email**. Isso reduz a verificação de novos cadastros; mantenha senha forte e limite de tentativas ativados. Para login por código e convites, configure o envio de e-mail do Supabase.
 5. Configure backup diário e teste uma restauração antes de usar com lojas reais. Confirme a retenção incluída no plano.
@@ -20,14 +20,18 @@ Para habilitar cadastro do cliente, cookie de sessão, pedido de carimbo pelo ca
 
 Nunca use `VITE_` em uma chave privada, nem coloque a chave de serviço no navegador ou no Git. Use como valor a chave secreta/service role do projeto conectado. Sem ela, as ações de cliente permanecem desativadas com aviso.
 
-## Stripe
+## Administrador e Mercado Pago
 
-Checkout e webhook ainda não estão implementados, então os planos pagos continuam indisponíveis. Quando a integração estiver pronta, use apenas credenciais de teste:
+- O administrador inicial é `empresafidely@gmail.com`. A migration `20261229000600_platform_admin_and_billing.sql` registra esse e-mail em uma lista sem acesso pelo navegador. Para entrar em `/admin`, use a conta existente do Supabase Auth desse e-mail.
+- A mesma migration cria o padrão de 7 dias, o preço inicial de R$ 19,90, campos de assinatura Mercado Pago e um livro de pagamentos. É aditiva; não apaga dados anteriores.
+- Para habilitar os pagamentos, cadastre no ambiente privado do servidor/Lovable `MERCADOPAGO_ACCESS_TOKEN` e `MERCADOPAGO_WEBHOOK_SECRET`. Não use `VITE_` nem salve as chaves no Git.
+- No Mercado Pago, configure o webhook HTTPS `https://SEU-DOMINIO/api/mercadopago/webhook`, com eventos de pagamento e pré-aprovação/assinatura. A aplicação valida `x-signature` e só então consulta a API para atualizar o plano.
+- Faça primeiro a validação com as credenciais/contas de teste do Mercado Pago. Não configure credenciais reais antes de conferir o retorno, o QR Pix e o webhook.
+- Cartão inicia assinatura mensal recorrente. Pix mostra QR Code e copia e cola no painel, mas cada Pix paga uma renovação de um mês e precisa ser pago novamente na próxima renovação; não é uma recorrência automática por Pix.
+- A documentação atual do Mercado Pago informa que Pix e boleto em Assinaturas deixam de ser aceitos após 15 de março de 2027 e que Pix Automático não é oferecido em Assinaturas. O fluxo de Pix avulso evita depender dessa modalidade.
+- Sem as duas credenciais do Mercado Pago, os botões de pagamento ficam desativados, e nenhum plano é marcado como pago.
 
-- `STRIPE_SECRET_KEY` com prefixo `sk_test_`
-- `STRIPE_WEBHOOK_SECRET` com prefixo `whsec_`
-
-Armazene ambos como segredos do servidor, configure uma URL de webhook de teste e valide a assinatura antes de alterar uma assinatura no banco. Não coloque essas chaves em `VITE_`.
+Após a migration, verifique `/admin` com `empresafidely@gmail.com`, ajuste o teste padrão se necessário e confira se as lojas e os pagamentos reais aparecem. Para o painel do lojista, abra **Planos** e confirme o status antes de habilitar os clientes reais.
 
 ## Domínio e publicação
 

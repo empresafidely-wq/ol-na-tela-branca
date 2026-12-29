@@ -12,5 +12,13 @@
 - Mensagens abrem o WhatsApp com texto preenchido; o banco registra só que a janela foi aberta, nunca que a mensagem foi enviada.
 - Recomendar mensagens por carimbos válidos (ignorando carimbos revertidos): agradecimento após visita, falta de um carimbo, prêmio disponível, boas-vindas e retorno após 30 dias sem carimbo. Promoções seguem o consentimento registrado.
 - Modelos personalizados ficam no armazenamento local do navegador para dispensar uma migração de banco nesta etapa; a interface avisa que eles não sincronizam entre aparelhos.
-- Não ativar planos pagos enquanto Checkout e webhook Stripe verificável não existirem. Até lá, manter somente o teste grátis.
 - O service worker não guarda páginas de cliente nem respostas autenticadas em cache.
+
+## Administração e cobrança
+
+- A área administrativa é protegida no servidor pela tabela `platform_admins`; o primeiro administrador autorizado é `empresafidely@gmail.com`. Não há tela pública para alguém promover a própria conta.
+- O teste padrão para novas lojas é de 7 dias. O administrador pode ajustar o padrão e o prazo de lojas em teste/expiradas.
+- O plano inicial custa R$ 19,90 por mês. Cartão usa assinatura recorrente do Mercado Pago; Pix gera uma cobrança mensal avulsa com QR Code e copia e cola no painel, renovada mediante novo pagamento.
+- Só o webhook assinado do Mercado Pago pode marcar uma cobrança como paga e ativar ou renovar o plano. Sem `MERCADOPAGO_ACCESS_TOKEN` e `MERCADOPAGO_WEBHOOK_SECRET`, cobrança fica desativada.
+- O painel administrativo calcula recebimento do mês a partir de cobranças confirmadas pelo webhook; não estima receita multiplicando lojas ativas pelo preço.
+- Dados administrativos de clientes são contados somente para as lojas ativas; o painel não lista nomes nem telefones de clientes.

@@ -11,9 +11,11 @@ export const getOptionalFeatureStatus = createServerFn({ method: "GET" }).handle
     process.env["SUPABASE_PUBLISHABLE_KEY"] &&
     (process.env["CARIMBOU_SUPABASE_SECRET_KEY"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"]),
   ),
-  stripeTestEnabled: Boolean(
-    process.env["STRIPE_SECRET_KEY"]?.startsWith("sk_test_") &&
-    process.env["STRIPE_WEBHOOK_SECRET"]?.startsWith("whsec_"),
+  mercadoPagoConfigured: Boolean(
+    process.env["MERCADOPAGO_ACCESS_TOKEN"] &&
+    process.env["MERCADOPAGO_WEBHOOK_SECRET"] &&
+    process.env["SUPABASE_URL"] &&
+    (process.env["CARIMBOU_SUPABASE_SECRET_KEY"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"]),
   ),
 }));
 

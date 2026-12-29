@@ -18,7 +18,7 @@ function SettingsPage() {
   const [feature, setFeature] = useState({
     publicSupabaseConfigured: false,
     teamInviteEnabled: false,
-    stripeTestEnabled: false,
+    mercadoPagoConfigured: false,
   });
 
   useEffect(() => {
@@ -145,8 +145,8 @@ function SettingsPage() {
                   <strong>{feature.teamInviteEnabled ? "Servidor configurado" : "Pendente"}</strong>
                 </li>
                 <li className="flex justify-between gap-3">
-                  <span>Stripe de teste</span>
-                  <strong>{feature.stripeTestEnabled ? "Chaves detectadas" : "Desativado"}</strong>
+                  <span>Mercado Pago</span>
+                  <strong>{feature.mercadoPagoConfigured ? "Configurado" : "Desativado"}</strong>
                 </li>
               </ul>
               <p className="mt-4 text-xs leading-5 text-slate-500">

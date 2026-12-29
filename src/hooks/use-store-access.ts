@@ -12,7 +12,7 @@ export type StoreAccess = {
   inactive_days: number;
 };
 
-export function useStoreAccess() {
+export function useStoreAccess({ allowExpired = false }: { allowExpired?: boolean } = {}) {
   const navigate = useNavigate();
   const [store, setStore] = useState<StoreAccess | null>(null);
   const [role, setRole] = useState<"owner" | "staff" | null>(null);
@@ -57,10 +57,31 @@ export function useStoreAccess() {
       .eq("user_id", user.id)
       .eq("status", "active")
       .maybeSingle();
+    if (!allowExpired) {
+      const { data: subscription, error: subscriptionError } = await appSupabase
+        .from("subscriptions")
+        .select("status,trial_ends_at,current_period_ends_at")
+        .eq("store_id", selected.id)
+        .maybeSingle();
+      if (!subscriptionError && subscription) {
+        const entitled =
+          (subscription.status === "trial" &&
+            Boolean(subscription.trial_ends_at) &&
+            Date.parse(subscription.trial_ends_at!) > Date.now()) ||
+          (subscription.status === "active" &&
+            (!subscription.current_period_ends_at ||
+              Date.parse(subscription.current_period_ends_at) > Date.now()));
+        if (!entitled) {
+          setLoading(false);
+          await navigate({ href: "/planos" });
+          return;
+        }
+      }
+    }
     setStore(selected as StoreAccess);
     setRole(member?.role === "owner" ? "owner" : "staff");
     setLoading(false);
-  }, [navigate]);
+  }, [allowExpired, navigate]);
 
   useEffect(() => {
     void load();
