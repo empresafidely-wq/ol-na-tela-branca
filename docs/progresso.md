@@ -1,33 +1,33 @@
 # Progresso do Carimbou
 
-## Implementado no código
+## Etapas concluídas no código
 
-- Etapa 1: páginas de criação de loja, entrada por código, painel inicial e personalização do cartão.
-- Etapa 2: migration de cadastro de cliente, pedido de carimbo, aprovação, estorno, entrega e novo ciclo.
-- Etapa 3: tela de cartão, acesso pessoal, recuperação com código, clientes, mensagens manuais pelo WhatsApp, equipe, configurações e métricas.
+- Etapa 1: criação de loja, entrada por código, painel inicial e personalização do cartão.
+- Etapa 2: cadastro de cliente, pedido de carimbo, aprovação, estorno, entrega do prêmio e novo ciclo.
+- Etapa 3: cartão do cliente, recuperação com liberação da loja, links pessoais, clientes, mensagens manuais pelo WhatsApp, equipe, configurações e métricas.
 - Etapa 4: página inicial, planos de teste grátis, termos e privacidade em rascunho, manifest e service worker sem cache de dados pessoais.
 
-## O que ainda não está pronto para uso real
+## O que ainda depende de configuração ou implementação
 
-- A migration `20261229000300_access_and_operations.sql` ainda precisa ser aplicada e validada no Supabase conectado.
-- `SUPABASE_SERVICE_ROLE_KEY` não está configurada no ambiente observado. Cadastro do cliente, recuperação e convite por e-mail ficam bloqueados até a chave existir somente no servidor.
-- Stripe Checkout e webhook verificado não estão implementados. Só o teste grátis aparece; o painel informa que cobrança está desativada.
-- Falta QR em arquivo para impressão e leitura do QR pela câmera; a busca manual e o QR por endereço estão disponíveis.
-- Privacidade e termos são rascunhos operacionais e precisam de revisão antes da publicação.
-- Nenhum fluxo foi validado em iPhone, Android ou navegador interno do Instagram.
+- A migration `20261229000300_access_and_operations.sql` está no repositório, mas ainda precisa ser aplicada e validada no projeto Supabase conectado.
+- `SUPABASE_SERVICE_ROLE_KEY` não está configurada no ambiente observado. Cadastro de cliente, recuperação e convite por e-mail ficam indisponíveis até existir somente como segredo no servidor; a interface informa isso.
+- Stripe Checkout e webhook verificado não estão implementados. Somente o teste grátis está disponível e a tela informa que cobrança está desativada.
+- QR em arquivo para impressão e leitura do QR pela câmera ainda faltam; o endereço do QR e a busca manual estão disponíveis.
+- Privacidade e termos são rascunhos operacionais que precisam de revisão antes da publicação.
+- Não foi possível validar iPhone, Android ou navegador interno do Instagram nesta sessão.
 
-## Verificações
+## Verificações finais
 
-- TypeScript: `pnpm exec tsc --noEmit` passou durante a implementação.
-- Lint: arquivos da aplicação passaram; o lint geral passou com avisos em componentes UI existentes.
-- Teste automatizado atual: 1 teste de roteamento. Não cobre Postgres, Auth, permissões, cookies, Stripe ou ponta a ponta.
-- Build de produção: passou antes das correções finais; repetir antes dos commits das etapas 3 e 4.
-- Banco: não foi alterado nesta sessão; as migrations não foram aplicadas.
+- `pnpm run lint`: passou, com 6 avisos preexistentes de Fast Refresh em componentes da interface.
+- `pnpm run typecheck`: passou.
+- `pnpm run test`: passou; 1 teste de roteamento. A cobertura não inclui banco, Auth, permissões, cookies, Stripe ou testes ponta a ponta.
+- `pnpm run build`: passou.
+- Supabase: nenhuma migration foi aplicada ao banco nesta sessão.
 
-## Próximos passos
+## Próximos passos para ativar
 
-1. Conferir o histórico e aplicar as três migrations no projeto Supabase já conectado.
-2. Configurar `SUPABASE_SERVICE_ROLE_KEY` como segredo do servidor e testar os fluxos de cliente.
-3. Implementar e testar o QR imprimível e leitura de câmera.
-4. Implementar e validar Checkout e webhook Stripe em modo de teste antes de habilitar planos pagos.
-5. Automatizar os casos da seção 17 da especificação e testar aparelhos reais.
+1. No Supabase existente, confira o histórico e aplique somente migrations ainda não aplicadas, em ordem.
+2. Configure `SUPABASE_SERVICE_ROLE_KEY` apenas nos segredos do servidor usado pela publicação e teste cadastro e recuperação.
+3. Para convites, confira também o envio de e-mail do Supabase.
+4. Antes de cobrar, implementar Checkout e webhook Stripe em modo de teste.
+5. Implementar QR imprimível e leitura por câmera e testar em aparelhos reais.
