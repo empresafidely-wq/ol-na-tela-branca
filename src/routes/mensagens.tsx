@@ -7,6 +7,8 @@ import {
   PRESET_TEMPLATES,
   recommendationFor,
   renderMessage,
+  wasMessageSentForTrigger,
+  type MessageSendRecord,
   type MessageCategory,
   type MessageCustomerState,
   type MessageTemplate,
@@ -22,7 +24,16 @@ type MessageCustomer = MessageCustomerState & {
   rewardName: string;
   acceptedPromotions: boolean;
   isDemo?: boolean;
+  cycleStartedAt?: string | null;
 };
+type SentMessageLog = {
+  id: string;
+  customer_id: string;
+  template_key: string;
+  whatsapp_opened_at: string;
+  sent_at: string;
+};
+type MessageView = "queue" | "sent";
 type Segment =
   | "all"
   | "check-in"
@@ -78,10 +89,14 @@ const SEGMENTS: { id: Segment; title: string; description: string; templateId?: 
     templateId: "welcome",
   },
 ];
-const RECOVERY_SEGMENT_BY_TEMPLATE: Partial<Record<string, Segment>> = {
+const SEGMENT_BY_TEMPLATE: Partial<Record<string, Segment>> = {
+  "check-in": "check-in",
+  "one-left": "one-left",
+  "reward-ready": "reward-ready",
   "miss-you": "miss-you-30",
   "miss-you-60": "miss-you-60",
   "miss-you-90": "miss-you-90",
+  welcome: "welcome",
 };
 const DEMO_CUSTOMERS: MessageCustomer[] = [
   {
@@ -330,6 +345,28 @@ function daysAgo(days: number) {
   return new Date(Date.now() - days * 86_400_000).toISOString();
 }
 
+async function loadSentMessageLogs(storeId: string): Promise<SentMessageLog[]> {
+  const pageSize = 500;
+  const logs: SentMessageLog[] = [];
+  let from = 0;
+  while (true) {
+    const { data, error } = await appSupabase
+      .from("message_logs")
+      .select("id,customer_id,template_key,whatsapp_opened_at,sent_at")
+      .eq("store_id", storeId)
+      .not("sent_at", "is", null)
+      .order("sent_at", { ascending: false })
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+    const page = (data ?? []).filter(
+      (log): log is typeof log & { sent_at: string } => log.sent_at !== null,
+    );
+    logs.push(...page);
+    if (page.length < pageSize) return logs;
+    from += pageSize;
+  }
+}
+
 function MessageEditorPage() {
   const { store, loading, error } = useStoreAccess();
   const [rows, setRows] = useState<MessageCustomer[]>([]);
@@ -343,7 +380,8 @@ function MessageEditorPage() {
   const [templateBody, setTemplateBody] = useState(PRESET_TEMPLATES[0]!.body);
   const [templateCategory, setTemplateCategory] = useState<MessageCategory>("service");
   const [notice, setNotice] = useState("");
-  const [sentMessages, setSentMessages] = useState<Record<string, string>>({});
+  const [sentLogs, setSentLogs] = useState<SentMessageLog[]>([]);
+  const [messageView, setMessageView] = useState<MessageView>("queue");
   const [demoMode, setDemoMode] = useState(false);
   const [demoPreview, setDemoPreview] = useState<{ name: string; message: string } | null>(null);
   const [confirmingSent, setConfirmingSent] = useState(false);
@@ -360,6 +398,8 @@ function MessageEditorPage() {
     let active = true;
     setLoadingRows(true);
     setLoadError("");
+    setRows([]);
+    setSentLogs([]);
     const storageKey = `${CUSTOM_STORAGE_PREFIX}${store.id}`;
     try {
       const saved = localStorage.getItem(storageKey);
@@ -370,7 +410,7 @@ function MessageEditorPage() {
     }
 
     void (async () => {
-      const [customersResult, consentsResult] = await Promise.all([
+      const [customersResult, consentsResult, historyResult] = await Promise.all([
         appSupabase
           .from("customers")
           .select(
@@ -384,6 +424,7 @@ function MessageEditorPage() {
           .eq("store_id", store.id)
           .eq("consent_type", "promotions")
           .order("decided_at", { ascending: false }),
+        loadSentMessageLogs(store.id),
       ]);
       if (!active) return;
       if (customersResult.error || consentsResult.error) {
@@ -450,13 +491,17 @@ function MessageEditorPage() {
             stampsRequired: currentCycle?.stamps_required ?? 0,
             rewardReady: Boolean(currentCycle?.completed_at),
             lastStampAt,
+            cycleStartedAt: currentCycle?.started_at ?? null,
           };
         }),
       );
+      setSentLogs(historyResult);
       setLoadingRows(false);
     })().catch(() => {
       if (!active) return;
-      setLoadError("Não foi possível carregar os clientes. Atualize a página e tente novamente.");
+      setLoadError(
+        "Não foi possível carregar os clientes e o histórico de mensagens. Atualize a página e tente novamente.",
+      );
       setLoadingRows(false);
     });
 
@@ -466,40 +511,61 @@ function MessageEditorPage() {
   }, [store]);
 
   const templates = useMemo(() => [...PRESET_TEMPLATES, ...customTemplates], [customTemplates]);
+  const sentSignals = useMemo<MessageSendRecord[]>(
+    () =>
+      sentLogs.map((log) => ({
+        customerId: log.customer_id,
+        templateKey: log.template_key,
+        sentAt: log.sent_at,
+      })),
+    [sentLogs],
+  );
   const chosenTemplate = templates.find((template) => template.id === selectedTemplateId);
   const visibleRows = demoMode ? DEMO_CUSTOMERS : rows;
   const segmentCustomers = (target: Segment) =>
     visibleRows.filter((customer) => {
       if (target === "all") return true;
-      if (target === "miss-you-30") {
-        const inactiveDays = daysSince(customer.lastStampAt);
-        return inactiveDays !== null && inactiveDays >= 30 && inactiveDays < 60;
-      }
-      if (target === "miss-you-60") {
-        const inactiveDays = daysSince(customer.lastStampAt);
-        return inactiveDays !== null && inactiveDays >= 60 && inactiveDays < 90;
-      }
-      if (target === "miss-you-90") {
-        const inactiveDays = daysSince(customer.lastStampAt);
-        return inactiveDays !== null && inactiveDays >= 90;
-      }
+      if (target === "miss-you-30") return recommendationFor(customer) === "miss-you";
+      if (target === "miss-you-60") return recommendationFor(customer) === "miss-you-60";
+      if (target === "miss-you-90") return recommendationFor(customer) === "miss-you-90";
       return recommendationFor(customer) === target;
     });
-  const audienceSegment = RECOVERY_SEGMENT_BY_TEMPLATE[chosenTemplate?.id ?? ""] ?? segment;
+  const audienceSegment =
+    selectedTemplateId === "recommended"
+      ? segment
+      : (SEGMENT_BY_TEMPLATE[chosenTemplate?.id ?? ""] ?? segment);
   const audience = segmentCustomers(audienceSegment).filter((customer) => {
     if (chosenTemplate?.category === "promotion" && !customer.acceptedPromotions) return false;
-    return true;
+    return !hasSentForCurrentTrigger(customer, templateForSegment(customer, audienceSegment));
   });
+  const visibleSentLogs = demoMode ? [] : sentLogs;
 
   function templateFor(customer: MessageCustomer) {
-    if (selectedTemplateId !== "recommended" && chosenTemplate) return chosenTemplate;
-    const segmentTemplateId = SEGMENTS.find((item) => item.id === segment)?.templateId;
+    return templateForSegment(customer, segment);
+  }
+
+  function templateForSegment(
+    customer: MessageCustomer,
+    target: Segment,
+    applySelectedTemplate = true,
+  ) {
+    if (applySelectedTemplate && selectedTemplateId !== "recommended" && chosenTemplate)
+      return chosenTemplate;
+    const segmentTemplateId = SEGMENTS.find((item) => item.id === target)?.templateId;
     if (segmentTemplateId)
       return (
         templates.find((template) => template.id === segmentTemplateId) ?? PRESET_TEMPLATES[0]!
       );
     const recommendedId = recommendationFor(customer);
     return templates.find((template) => template.id === recommendedId) ?? PRESET_TEMPLATES[0]!;
+  }
+
+  function pendingCustomersForSegment(target: Segment) {
+    return segmentCustomers(target).filter((customer) => {
+      const template = templateForSegment(customer, target, false);
+      if (template.category === "promotion" && !customer.acceptedPromotions) return false;
+      return !hasSentForCurrentTrigger(customer, template);
+    });
   }
 
   function messageFor(template: MessageTemplate, customer: MessageCustomer) {
@@ -511,6 +577,16 @@ function MessageEditorPage() {
       reward: customer.rewardName,
       days: daysSince(customer.lastStampAt),
     });
+  }
+
+  function hasSentForCurrentTrigger(customer: MessageCustomer, template: MessageTemplate) {
+    const templateKey =
+      template.category === "promotion" ? `promotion:${template.id}` : template.id;
+    const triggerAt =
+      template.id === "one-left" || template.id === "reward-ready" || template.id === "welcome"
+        ? customer.cycleStartedAt
+        : (customer.lastStampAt ?? customer.cycleStartedAt);
+    return wasMessageSentForTrigger(customer.id, templateKey, triggerAt, sentSignals);
   }
 
   function saveTemplate() {
@@ -609,10 +685,18 @@ function MessageEditorPage() {
         setConfirmSentError(`Não consegui salvar: ${confirmError.message}`);
         return;
       }
-      setSentMessages((current) => ({
+      const sentAt = new Date().toISOString();
+      setSentLogs((current) => [
+        {
+          id: crypto.randomUUID(),
+          customer_id: sentConfirmation.customerId,
+          template_key: sentConfirmation.templateKey,
+          whatsapp_opened_at: sentAt,
+          sent_at: sentAt,
+        },
         ...current,
-        [sentConfirmation.customerId]: sentConfirmation.templateKey,
-      }));
+      ]);
+      setMessageView("sent");
       setSentConfirmation(null);
       setNotice("Confirmado: você marcou a mensagem como enviada.");
     } catch (error) {
@@ -654,6 +738,7 @@ function MessageEditorPage() {
                   setDemoMode((current) => !current);
                   setSegment("all");
                   setSelectedTemplateId("recommended");
+                  setMessageView("queue");
                   setDemoPreview(null);
                 }}
                 className={`mt-3 min-h-11 shrink-0 rounded-xl px-4 font-bold sm:mt-0 ${
@@ -712,7 +797,7 @@ function MessageEditorPage() {
                   })}
                 </p>
               )}
-              {chosenTemplate && RECOVERY_SEGMENT_BY_TEMPLATE[chosenTemplate.id] && (
+              {chosenTemplate && SEGMENT_BY_TEMPLATE[chosenTemplate.id] && (
                 <p className="mt-2 text-xs text-slate-500">
                   Este modelo aparece apenas para clientes dentro da faixa de dias correspondente.
                 </p>
@@ -807,54 +892,89 @@ function MessageEditorPage() {
               </p>
             </section>
 
-            <section className="mt-5" aria-labelledby="message-audiences-title">
-              <div className="mb-3">
-                <h2 id="message-audiences-title" className="text-lg font-bold text-[#14255c]">
-                  Quem você quer chamar?
-                </h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  Escolha uma situação para ver os clientes e a mensagem sugerida.
-                </p>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {SEGMENTS.map((item) => {
-                  const members = segmentCustomers(item.id);
-                  const previewCustomer = members[0];
-                  const previewTemplate = templates.find(
-                    (template) => template.id === (item.templateId ?? "check-in"),
-                  )!;
-                  const active = segment === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setSegment(item.id)}
-                      className={`rounded-2xl border p-4 text-left transition ${
-                        active
-                          ? "border-[#14255c] bg-[#eef1fb] ring-1 ring-[#14255c]"
-                          : "border-slate-200 bg-white hover:border-slate-400"
-                      }`}
-                    >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-[#14255c]">{item.title}</span>
-                        <span className="rounded-full bg-white px-3 py-1 text-sm font-bold text-[#14255c]">
-                          {members.length}
+            <div
+              className="mt-5 flex gap-2 border-b border-slate-200"
+              role="tablist"
+              aria-label="Listas de mensagens"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={messageView === "queue"}
+                onClick={() => setMessageView("queue")}
+                className={`min-h-11 rounded-t-xl px-4 font-semibold ${
+                  messageView === "queue"
+                    ? "border-b-2 border-[#14255c] text-[#14255c]"
+                    : "text-slate-600"
+                }`}
+              >
+                Para chamar <span className="ml-1">{audience.length}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={messageView === "sent"}
+                onClick={() => setMessageView("sent")}
+                className={`min-h-11 rounded-t-xl px-4 font-semibold ${
+                  messageView === "sent"
+                    ? "border-b-2 border-[#14255c] text-[#14255c]"
+                    : "text-slate-600"
+                }`}
+              >
+                Enviadas <span className="ml-1">{visibleSentLogs.length}</span>
+              </button>
+            </div>
+
+            {messageView === "queue" && (
+              <section className="mt-5" aria-labelledby="message-audiences-title">
+                <div className="mb-3">
+                  <h2 id="message-audiences-title" className="text-lg font-bold text-[#14255c]">
+                    Quem você quer chamar?
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Escolha uma situação para ver os clientes e a mensagem sugerida.
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {SEGMENTS.map((item) => {
+                    const members = pendingCustomersForSegment(item.id);
+                    const previewCustomer = members[0];
+                    const previewTemplate = templates.find(
+                      (template) => template.id === (item.templateId ?? "check-in"),
+                    )!;
+                    const active = segment === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setSegment(item.id)}
+                        className={`rounded-2xl border p-4 text-left transition ${
+                          active
+                            ? "border-[#14255c] bg-[#eef1fb] ring-1 ring-[#14255c]"
+                            : "border-slate-200 bg-white hover:border-slate-400"
+                        }`}
+                      >
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-[#14255c]">{item.title}</span>
+                          <span className="rounded-full bg-white px-3 py-1 text-sm font-bold text-[#14255c]">
+                            {members.length}
+                          </span>
                         </span>
-                      </span>
-                      <span className="mt-2 block text-sm leading-5 text-slate-600">
-                        {item.description}
-                      </span>
-                      {previewCustomer && item.templateId && (
-                        <span className="mt-3 block border-t border-slate-200 pt-3 text-xs leading-5 text-slate-600">
-                          Exemplo: {messageFor(previewTemplate, previewCustomer)}
+                        <span className="mt-2 block text-sm leading-5 text-slate-600">
+                          {item.description}
                         </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
+                        {previewCustomer && item.templateId && (
+                          <span className="mt-3 block border-t border-slate-200 pt-3 text-xs leading-5 text-slate-600">
+                            Exemplo: {messageFor(previewTemplate, previewCustomer)}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             {notice && (
               <p role="status" className="mt-4 rounded-xl bg-[#eef1fb] p-3 text-sm text-[#14255c]">
@@ -866,7 +986,58 @@ function MessageEditorPage() {
                 {loadError}
               </p>
             )}
-            {loadingRows ? (
+            {messageView === "sent" ? (
+              <section className="mt-4" aria-labelledby="sent-messages-title">
+                <h2 id="sent-messages-title" className="text-lg font-bold text-[#14255c]">
+                  Mensagens enviadas
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Histórico das mensagens que o lojista confirmou como enviadas.
+                </p>
+                {loadingRows ? (
+                  <p className="mt-4 rounded-xl bg-white p-5 text-slate-600">
+                    Carregando histórico…
+                  </p>
+                ) : visibleSentLogs.length > 0 ? (
+                  <ul className="mt-3 grid gap-3">
+                    {visibleSentLogs.map((log) => {
+                      const customer = rows.find((row) => row.id === log.customer_id);
+                      const templateId = log.template_key.startsWith("promotion:")
+                        ? log.template_key.slice("promotion:".length)
+                        : log.template_key;
+                      const template = templates.find((item) => item.id === templateId);
+                      return (
+                        <li
+                          key={log.id}
+                          className="rounded-2xl border border-slate-200 bg-white p-4"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <p className="font-bold text-[#14255c]">
+                                {customer?.fullName ?? "Cliente"}
+                              </p>
+                              <p className="text-sm text-slate-600">
+                                {customer?.phone ?? "Contato não disponível"}
+                              </p>
+                              <p className="mt-2 text-xs text-slate-500">
+                                Enviada em {new Date(log.sent_at).toLocaleString("pt-BR")}
+                              </p>
+                            </div>
+                            <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+                              Enviada · {template?.name ?? "Modelo removido"}
+                            </span>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="mt-4 rounded-2xl bg-white p-5 text-slate-600">
+                    Ainda não há mensagens confirmadas como enviadas.
+                  </p>
+                )}
+              </section>
+            ) : loadingRows ? (
               <p className="mt-5 rounded-xl bg-white p-5 text-slate-600">Carregando clientes…</p>
             ) : (
               <>
@@ -917,14 +1088,6 @@ function MessageEditorPage() {
                               >
                                 {customer.isDemo ? "Ver prévia da mensagem" : "Abrir WhatsApp"}
                               </button>
-                            )}
-                            {sentMessages[customer.id] ===
-                              (actual.category === "promotion"
-                                ? `promotion:${actual.id}`
-                                : actual.id) && (
-                              <span className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
-                                Enviada (confirmado por você)
-                              </span>
                             )}
                           </div>
                         </div>

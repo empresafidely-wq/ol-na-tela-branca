@@ -338,6 +338,7 @@ export type Database = {
           store_id: string
           template_key: string
           whatsapp_opened_at: string
+          sent_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -348,6 +349,7 @@ export type Database = {
           store_id: string
           template_key: string
           whatsapp_opened_at?: string
+          sent_at?: string | null
         }
         Update: {
           actor_user_id?: string
@@ -357,6 +359,7 @@ export type Database = {
           store_id?: string
           template_key?: string
           whatsapp_opened_at?: string
+          sent_at?: string | null
         }
         Relationships: [
           {
@@ -1032,6 +1035,10 @@ export type Database = {
         Returns: boolean
       }
       staff_record_message_open: {
+        Args: { p_customer_id: string; p_template_key: string }
+        Returns: undefined
+      }
+      staff_confirm_message_sent: {
         Args: { p_customer_id: string; p_template_key: string }
         Returns: undefined
       }

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { daysSince, recommendationFor, renderMessage } from "@/lib/message-templates";
+import {
+  daysSince,
+  recommendationFor,
+  renderMessage,
+  wasMessageSentForTrigger,
+} from "@/lib/message-templates";
 
 describe("message recommendations", () => {
   const now = Date.parse("2026-12-29T12:00:00.000Z");
@@ -76,5 +81,21 @@ describe("message recommendations", () => {
         days: 31,
       }),
     ).toBe("Oi Ana, 3/5 na Loja Azul; faltam 31 dias.");
+  });
+
+  it("hides a confirmed message for the same trigger and allows it after a new visit", () => {
+    const sentMessages = [
+      {
+        customerId: "customer-1",
+        templateKey: "miss-you",
+        sentAt: "2026-12-01T12:00:00.000Z",
+      },
+    ];
+    expect(
+      wasMessageSentForTrigger("customer-1", "miss-you", "2026-11-01T12:00:00.000Z", sentMessages),
+    ).toBe(true);
+    expect(
+      wasMessageSentForTrigger("customer-1", "miss-you", "2026-12-10T12:00:00.000Z", sentMessages),
+    ).toBe(false);
   });
 });

@@ -15,6 +15,29 @@ export type MessageCustomerState = {
   lastStampAt: string | null;
 };
 
+export type MessageSendRecord = {
+  customerId: string;
+  templateKey: string;
+  sentAt: string;
+};
+
+export function wasMessageSentForTrigger(
+  customerId: string,
+  templateKey: string,
+  triggerAt: string | null | undefined,
+  sentMessages: readonly MessageSendRecord[],
+) {
+  if (!triggerAt) return false;
+  const triggerTimestamp = Date.parse(triggerAt);
+  if (!Number.isFinite(triggerTimestamp)) return false;
+  return sentMessages.some(
+    (message) =>
+      message.customerId === customerId &&
+      message.templateKey === templateKey &&
+      Date.parse(message.sentAt) >= triggerTimestamp,
+  );
+}
+
 export const PRESET_TEMPLATES: MessageTemplate[] = [
   {
     id: "check-in",
