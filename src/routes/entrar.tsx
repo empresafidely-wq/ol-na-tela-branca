@@ -43,7 +43,8 @@ function SignInPage() {
       setMessage("Código inválido ou expirado. Confira o e-mail e tente novamente.");
       return;
     }
-    await navigate({ href: "/painel" });
+    const hasStoreDraft = window.sessionStorage.getItem("carimbou.store-draft.v1") !== null;
+    await navigate({ href: hasStoreDraft ? "/criar" : "/painel" });
   }
 
   return (

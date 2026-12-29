@@ -4,7 +4,7 @@
 
 - Branch de trabalho: `codex/carimbou-completo`.
 - Etapas concluídas: nenhuma.
-- Etapa 1: base aditiva e telas iniciais de página pública, criação de loja, entrada por código e painel inicial em implementação.
+- Etapa 1: página inicial, criação de loja, entrada por código e painel inicial implementados; revisão, QR imprimível e aplicação/validação da migration ainda pendentes.
 - Etapas 2 a 4: ainda não implementadas.
 - Pull request: ainda não criado.
 
@@ -18,8 +18,9 @@
 - O usuário pediu explicitamente que a implementação seja feita pelo Codex sem usar créditos do Lovable. A migração está sendo versionada localmente para esse Supabase existente.
 - Criada a primeira migration aditiva com RLS e RPC autenticada para criar loja, programa e teste grátis de forma atômica. Removida a permissão de inserção direta de loja; ela ainda não foi aplicada ao Supabase.
 - Substituída a tela de placeholder por uma página inicial e adicionadas as primeiras telas de criação, autenticação por código e painel. A impressão real do QR e as demais rotas ainda não existem; o painel sinaliza isso explicitamente.
+- Adicionada personalização do prêmio, meta e cor no painel, com RPC transacional que cria uma versão nova do programa e mantém os ciclos abertos com suas regras anteriores.
 - Bun não está disponível; instalei dependências com pnpm sem executar scripts de terceiros e sem manter um lockfile pnpm no repositório.
-- Nesta parte: TypeScript passou; Vitest passou (1 arquivo, 1 teste); build de produção passou; ESLint passou nos arquivos alterados. O lint geral falha por 5.372 erros de CRLF/prettier espalhados por arquivos existentes do repositório.
+- Nesta parte: TypeScript passou; Vitest passou (1 arquivo, 1 teste); build de produção passou; ESLint passou nos arquivos alterados. O lint geral ainda falha por 105 ajustes de formatação em quatro arquivos existentes: `src/integrations/supabase/client.ts`, `previewAuthStorage.ts`, `types.ts` e `supabase/functions/_shared/cron-auth.ts`.
 
 ## Próxima sequência
 

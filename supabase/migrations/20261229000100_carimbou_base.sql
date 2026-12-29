@@ -346,6 +346,43 @@ begin
 end;
 $$;
 
+create or replace function public.update_store_card(
+  p_store_id uuid,
+  p_reward_name text,
+  p_stamps_required integer,
+  p_brand_color text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_version integer;
+begin
+  if not public.is_store_owner(p_store_id) then
+    raise exception using errcode = '42501', message = 'Somente o dono pode personalizar o cartão.';
+  end if;
+  if length(btrim(p_reward_name)) not between 2 and 120 or p_stamps_required not in (5, 8, 10) then
+    raise exception using errcode = '22023', message = 'Confira o prêmio e a quantidade de carimbos.';
+  end if;
+  if p_brand_color !~ '^#[0-9A-Fa-f]{6}$' then
+    raise exception using errcode = '22023', message = 'A cor escolhida não é válida.';
+  end if;
+
+  select version into v_version from public.programs
+  where store_id = p_store_id and active for update;
+  if v_version is null then
+    raise exception using errcode = 'P0002', message = 'O programa desta loja não foi encontrado.';
+  end if;
+
+  update public.stores set brand_color = p_brand_color where id = p_store_id;
+  update public.programs set active = false where store_id = p_store_id and active;
+  insert into public.programs(store_id, reward_name, stamps_required, version, active, created_by)
+  values (p_store_id, btrim(p_reward_name), p_stamps_required, v_version + 1, true, (select auth.uid()));
+end;
+$$;
+
 alter table public.stores enable row level security;
 alter table public.store_drafts enable row level security;
 alter table public.store_members enable row level security;
@@ -424,6 +461,8 @@ grant execute on function public.is_store_member(uuid) to authenticated;
 grant execute on function public.is_store_owner(uuid) to authenticated;
 revoke all on function public.create_store(text, text, text, text, integer, text, text, text, text, text) from public, anon;
 grant execute on function public.create_store(text, text, text, text, integer, text, text, text, text, text) to authenticated;
+revoke all on function public.update_store_card(uuid, text, integer, text) from public, anon;
+grant execute on function public.update_store_card(uuid, text, integer, text) to authenticated;
 
 comment on table public.customers is 'Direct access is staff-only; customer-facing access must use token-verified RPCs.';
 comment on table public.customer_sessions is 'Stores only SHA-256 hashes of customer session tokens.';

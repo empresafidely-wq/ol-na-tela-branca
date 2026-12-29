@@ -1,19 +1,57 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { appSupabase, errorMessage } from "@/lib/supabase-app";
 
 export const Route = createFileRoute("/criar")({ component: CreateStorePage });
 
+const draftKey = "carimbou.store-draft.v1";
+type Draft = {
+  name: string;
+  business: string;
+  color: string;
+  reward: string;
+  required: string;
+  step: number;
+};
+const emptyDraft: Draft = {
+  name: "",
+  business: "barbearia",
+  color: "#14255c",
+  reward: "",
+  required: "8",
+  step: 0,
+};
+
+function readDraft(): Draft {
+  if (typeof window === "undefined") return emptyDraft;
+  try {
+    const value = window.sessionStorage.getItem(draftKey);
+    if (!value) return emptyDraft;
+    const draft = JSON.parse(value) as Partial<Draft>;
+    return { ...emptyDraft, ...draft, step: Math.max(0, Math.min(Number(draft.step) || 0, 3)) };
+  } catch {
+    return emptyDraft;
+  }
+}
+
 function CreateStorePage() {
   const navigate = useNavigate();
-  const [name, setName] = useState("");
-  const [business, setBusiness] = useState("barbearia");
-  const [color, setColor] = useState("#14255c");
-  const [reward, setReward] = useState("");
-  const [required, setRequired] = useState("8");
-  const [step, setStep] = useState(0);
+  const [draft] = useState(readDraft);
+  const [name, setName] = useState(draft.name);
+  const [business, setBusiness] = useState(draft.business);
+  const [color, setColor] = useState(draft.color);
+  const [reward, setReward] = useState(draft.reward);
+  const [required, setRequired] = useState(draft.required);
+  const [step, setStep] = useState(draft.step);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    window.sessionStorage.setItem(
+      draftKey,
+      JSON.stringify({ name, business, color, reward, required, step }),
+    );
+  }, [name, business, color, reward, required, step]);
 
   function slugify(value: string) {
     return value
@@ -36,7 +74,9 @@ function CreateStorePage() {
     } = await appSupabase.auth.getUser();
     if (authError || !user) {
       setBusy(false);
-      setMessage("Entre com seu e-mail para ativar o cartão.");
+      setMessage(
+        "Entre com seu e-mail. Seus dados ficam guardados neste navegador e você volta para concluir.",
+      );
       return;
     }
     const { error } = await appSupabase.rpc("create_store", {
@@ -56,6 +96,7 @@ function CreateStorePage() {
       );
       return;
     }
+    window.sessionStorage.removeItem(draftKey);
     await navigate({ href: "/painel" });
   }
 
@@ -208,7 +249,7 @@ function CreateStorePage() {
               {message}
               {message.includes("Entre com seu e-mail") && (
                 <Link to="/entrar" className="ml-1 font-bold underline">
-                  Entrar
+                  Entrar agora
                 </Link>
               )}
             </p>
