@@ -303,12 +303,14 @@ function MessageEditorPage() {
     if (sentConfirmation?.logStatus !== "ready" || confirmingSent) return;
     setConfirmingSent(true);
     setConfirmSentError("");
-    const confirmSentRpc = appSupabase.rpc as unknown as (
-      fn: string,
-      args: { p_customer_id: string; p_template_key: string },
-    ) => Promise<{ data: unknown; error: { message: string } | null }>;
+    const confirmSentClient = appSupabase as unknown as {
+      rpc: (
+        fn: string,
+        args: { p_customer_id: string; p_template_key: string },
+      ) => Promise<{ data: unknown; error: { message: string } | null }>;
+    };
     try {
-      const { error: confirmError } = await confirmSentRpc("staff_confirm_message_sent", {
+      const { error: confirmError } = await confirmSentClient.rpc("staff_confirm_message_sent", {
         p_customer_id: sentConfirmation.customerId,
         p_template_key: sentConfirmation.templateKey,
       });
