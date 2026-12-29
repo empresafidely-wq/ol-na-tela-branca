@@ -7,6 +7,7 @@ import {
   registerCustomer,
   requestCustomerRecovery,
 } from "@/lib/customer.server";
+import { normalizeCustomerPhone } from "@/lib/customer-phone";
 
 export const Route = createFileRoute("/c/$slug")({
   loader: async ({ params }) => {
@@ -52,6 +53,14 @@ function CustomerEntryPage() {
   async function createCard(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!privacyAccepted) return;
+    try {
+      normalizeCustomerPhone(phone);
+    } catch {
+      setNotice(
+        "Confira o WhatsApp: digite DDD + número com 10 ou 11 algarismos, por exemplo (19) 99999-9999.",
+      );
+      return;
+    }
     setBusy(true);
     setNotice("");
     try {
@@ -176,11 +185,15 @@ function CustomerEntryPage() {
                     required
                     type="tel"
                     autoComplete="tel"
+                    inputMode="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="(11) 99999-9999"
                     className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4 text-base"
                   />
+                  <span className="mt-1 block text-xs font-normal text-slate-600">
+                    Use o DDD e o número do WhatsApp. Exemplo: (19) 99999-9999.
+                  </span>
                 </label>
                 <label className="flex items-start gap-3 text-sm leading-6">
                   <input
