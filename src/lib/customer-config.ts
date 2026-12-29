@@ -1,5 +1,7 @@
 export function customerServiceKey(env: NodeJS.ProcessEnv = process.env) {
-  return env["CARIMBOU_SUPABASE_SECRET_KEY"] ?? env["SUPABASE_SERVICE_ROLE_KEY"] ?? env["KEYSUP"];
+  // Prefer the explicitly configured custom secret for the connected external
+  // Supabase project over any provider-managed SUPABASE_SERVICE_ROLE_KEY.
+  return env["CARIMBOU_SUPABASE_SECRET_KEY"] ?? env["KEYSUP"] ?? env["SUPABASE_SERVICE_ROLE_KEY"];
 }
 
 export function customerServerConfigured(env: NodeJS.ProcessEnv = process.env) {

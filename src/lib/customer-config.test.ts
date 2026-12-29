@@ -17,6 +17,17 @@ describe("customer server configuration", () => {
     expect(customerServiceKey(env)).toBe("server-only-test-key");
   });
 
+  it("prefers the explicit KEYSUP secret over a provider-managed service key", () => {
+    const env = {
+      SUPABASE_URL: "https://example.supabase.co",
+      SUPABASE_PUBLISHABLE_KEY: "public-test-key",
+      SUPABASE_SERVICE_ROLE_KEY: "provider-managed-key",
+      KEYSUP: "connected-project-secret-key",
+    };
+
+    expect(customerServiceKey(env)).toBe("connected-project-secret-key");
+  });
+
   it("keeps public customer actions disabled when no server secret is present", () => {
     const env = {
       SUPABASE_URL: "https://example.supabase.co",
