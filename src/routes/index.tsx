@@ -19,7 +19,7 @@ export const Route = createFileRoute("/")({
 function Index() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background">
-      <h1 className="text-8xl font-bold text-foreground">oi</h1>
+      <h1 className="text-8xl font-bold text-foreground">Oi Oi</h1>
     </main>
   );
 }
