@@ -74,8 +74,15 @@ function CustomerEntryPage() {
         );
       else if (result.status === "error") setNotice(result.message);
       else await navigate({ to: "/cartao/$slug", params: { slug } });
-    } catch {
-      setNotice("Confira o nome e o WhatsApp com DDD e tente novamente.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "Digite o WhatsApp com DDD." || message.startsWith("Muitas tentativas.")) {
+        setNotice(message);
+      } else {
+        setNotice(
+          "Não foi possível conectar ao servidor da loja. Tente novamente em instantes. Se continuar, a loja precisa revisar a configuração do Supabase.",
+        );
+      }
     } finally {
       setBusy(false);
     }
