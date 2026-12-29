@@ -3,6 +3,7 @@ import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { customerServerConfigured, customerServiceKey } from "@/lib/customer-config";
+import { normalizeCustomerPhone } from "@/lib/customer-phone";
 
 type JsonObject = Record<string, unknown>;
 
@@ -35,15 +36,6 @@ function randomToken() {
 async function hash(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return `\\x${bytesHex(new Uint8Array(digest))}`;
-}
-
-function normalizePhone(value: string) {
-  const trimmed = value.trim();
-  const digits = trimmed.replace(/\D/g, "");
-  if (trimmed.startsWith("+") && digits.length >= 8 && digits.length <= 15) return `+${digits}`;
-  const brazilian = digits.startsWith("55") ? digits : `55${digits}`;
-  if (brazilian.length < 12 || brazilian.length > 13) throw new Error("Digite o WhatsApp com DDD.");
-  return `+${brazilian}`;
 }
 
 function cookieName(slug: string) {
@@ -130,7 +122,7 @@ export const registerCustomer = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const client = await serviceClient();
     if (!client) return { configured: false as const, status: "disabled" as const };
-    const phone = normalizePhone(data.phone);
+    const phone = normalizeCustomerPhone(data.phone);
     // Leave room for normal retries (including mobile keyboard corrections) without
     // allowing unlimited automated signups from one device or phone number.
     await consumeLimit(client, "customer-ip", phone, 60, 3600);
@@ -216,7 +208,7 @@ export const requestCustomerRecovery = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const client = await serviceClient();
     if (!client) return { configured: false as const };
-    const phone = normalizePhone(data.phone);
+    const phone = normalizeCustomerPhone(data.phone);
     await consumeLimit(client, "recovery-ip", phone, 10, 3600);
     await consumeLimit(client, "recovery-phone", phone, 3, 3600);
     const code = String(crypto.getRandomValues(new Uint8Array(1))[0]! % 100).padStart(2, "0");

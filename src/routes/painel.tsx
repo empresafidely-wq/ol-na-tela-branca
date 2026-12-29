@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { QRCodeSVG } from "qrcode.react";
 import { appSupabase } from "@/lib/supabase-app";
+import { normalizeCustomerPhone } from "@/lib/customer-phone";
 import { PanelFrame, PanelState } from "@/components/panel-nav";
 import { useStoreAccess } from "@/hooks/use-store-access";
 
@@ -274,11 +275,8 @@ function DashboardPage() {
     setShareUrl("");
     setCreatedCustomerId("");
     setShareName(newCustomerName.trim());
-    const digits = newCustomerPhone.replace(/\D/g, "");
-    const phoneE164 = newCustomerPhone.trim().startsWith("+")
-      ? `+${digits}`
-      : `+${digits.startsWith("55") ? digits : `55${digits}`}`;
     try {
+      const phoneE164 = normalizeCustomerPhone(newCustomerPhone);
       const { data: customerId, error: createError } = await appSupabase.rpc(
         "staff_create_customer",
         {
