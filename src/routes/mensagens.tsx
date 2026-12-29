@@ -71,9 +71,13 @@ function MessageEditorPage() {
   const [templateBody, setTemplateBody] = useState(PRESET_TEMPLATES[0]!.body);
   const [templateCategory, setTemplateCategory] = useState<MessageCategory>("service");
   const [notice, setNotice] = useState("");
-  const [openedMessages, setOpenedMessages] = useState<
-    Record<string, { templateKey: string; sent: boolean }>
-  >({});
+  const [sentMessages, setSentMessages] = useState<Record<string, string>>({});
+  const [sentConfirmation, setSentConfirmation] = useState<{
+    customerId: string;
+    templateKey: string;
+    templateName: string;
+    logStatus: "pending" | "ready" | "failed";
+  } | null>(null);
 
   useEffect(() => {
     if (!store) return;
@@ -264,37 +268,55 @@ function MessageEditorPage() {
     window.open(href, "_blank", "noopener,noreferrer");
     const templateKey =
       template.category === "promotion" ? `promotion:${template.id}` : template.id;
+    setSentConfirmation({
+      customerId: customer.id,
+      templateKey,
+      templateName: template.name,
+      logStatus: "pending",
+    });
     const { error: logError } = await appSupabase.rpc("staff_record_message_open", {
       p_customer_id: customer.id,
       p_template_key: templateKey,
     });
     if (logError) {
-      setNotice("O WhatsApp abriu, mas não consegui registrar esta mensagem. Tente novamente.");
+      setSentConfirmation((current) =>
+        current?.customerId === customer.id && current.templateKey === templateKey
+          ? { ...current, logStatus: "failed" }
+          : current,
+      );
+      setNotice(
+        "O WhatsApp abriu, mas não consegui preparar a confirmação. Confira a migração do Supabase.",
+      );
       return;
     }
-    setOpenedMessages((current) => ({ ...current, [customer.id]: { templateKey, sent: false } }));
-    setNotice(
-      "WhatsApp aberto com a mensagem pronta. Depois de enviar, volte aqui e marque como enviada.",
+    setSentConfirmation((current) =>
+      current?.customerId === customer.id && current.templateKey === templateKey
+        ? { ...current, logStatus: "ready" }
+        : current,
     );
+    setNotice("WhatsApp aberto com a mensagem pronta. Ao voltar, confirme se conseguiu enviar.");
   }
 
-  async function confirmMessageSent(customer: MessageCustomer, template: MessageTemplate) {
-    const templateKey =
-      template.category === "promotion" ? `promotion:${template.id}` : template.id;
+  async function confirmMessageSent() {
+    if (sentConfirmation?.logStatus !== "ready") return;
     const confirmSentRpc = appSupabase.rpc as unknown as (
       fn: string,
       args: { p_customer_id: string; p_template_key: string },
     ) => Promise<{ data: unknown; error: { message: string } | null }>;
     const { error: confirmError } = await confirmSentRpc("staff_confirm_message_sent", {
-      p_customer_id: customer.id,
-      p_template_key: templateKey,
+      p_customer_id: sentConfirmation.customerId,
+      p_template_key: sentConfirmation.templateKey,
     });
     if (confirmError) {
       setNotice("Não consegui salvar a confirmação. Abra a mensagem novamente e tente de novo.");
       return;
     }
-    setOpenedMessages((current) => ({ ...current, [customer.id]: { templateKey, sent: true } }));
-    setNotice("Mensagem marcada como enviada. O sistema registra sua confirmação manual.");
+    setSentMessages((current) => ({
+      ...current,
+      [sentConfirmation.customerId]: sentConfirmation.templateKey,
+    }));
+    setSentConfirmation(null);
+    setNotice("Confirmado: você marcou a mensagem como enviada.");
   }
 
   return (
@@ -546,23 +568,14 @@ function MessageEditorPage() {
                                 Abrir WhatsApp
                               </button>
                             )}
-                            {openedMessages[customer.id]?.templateKey ===
+                            {sentMessages[customer.id] ===
                               (actual.category === "promotion"
                                 ? `promotion:${actual.id}`
-                                : actual.id) &&
-                              (openedMessages[customer.id]?.sent ? (
-                                <span className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
-                                  Enviada (confirmado por você)
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => void confirmMessageSent(customer, actual)}
-                                  className="min-h-11 rounded-xl border border-emerald-700 px-4 font-bold text-emerald-800"
-                                >
-                                  Marcar como enviada
-                                </button>
-                              ))}
+                                : actual.id) && (
+                              <span className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
+                                Enviada (confirmado por você)
+                              </span>
+                            )}
                           </div>
                         </div>
                         <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm leading-6 text-slate-700">
@@ -580,6 +593,64 @@ function MessageEditorPage() {
                   </p>
                 )}
               </>
+            )}
+            {sentConfirmation && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+                role="presentation"
+                onMouseDown={(event) => {
+                  if (event.target === event.currentTarget) setSentConfirmation(null);
+                }}
+              >
+                <section
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="sent-confirmation-title"
+                  className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+                >
+                  <h2 id="sent-confirmation-title" className="text-xl font-bold text-[#14255c]">
+                    Você enviou a mensagem?
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">
+                    Modelo: <strong>{sentConfirmation.templateName}</strong>. Volte do WhatsApp e
+                    confirme para registrar no histórico.
+                  </p>
+                  {sentConfirmation.logStatus === "pending" && (
+                    <p
+                      role="status"
+                      className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"
+                    >
+                      Preparando confirmação…
+                    </p>
+                  )}
+                  {sentConfirmation.logStatus === "failed" && (
+                    <p
+                      role="alert"
+                      className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"
+                    >
+                      Não consegui registrar a abertura. A migração de mensagens do Supabase precisa
+                      ser aplicada para salvar o envio.
+                    </p>
+                  )}
+                  <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setSentConfirmation(null)}
+                      className="min-h-11 rounded-xl border border-slate-300 px-4 font-semibold text-[#14255c]"
+                    >
+                      Ainda não
+                    </button>
+                    <button
+                      type="button"
+                      disabled={sentConfirmation.logStatus !== "ready"}
+                      onClick={() => void confirmMessageSent()}
+                      className="min-h-11 rounded-xl bg-emerald-700 px-4 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Sim, enviei
+                    </button>
+                  </div>
+                </section>
+              </div>
             )}
           </>
         )}
