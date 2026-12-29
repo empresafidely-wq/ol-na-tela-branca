@@ -71,6 +71,9 @@ function MessageEditorPage() {
   const [templateBody, setTemplateBody] = useState(PRESET_TEMPLATES[0]!.body);
   const [templateCategory, setTemplateCategory] = useState<MessageCategory>("service");
   const [notice, setNotice] = useState("");
+  const [openedMessages, setOpenedMessages] = useState<
+    Record<string, { templateKey: string; sent: boolean }>
+  >({});
 
   useEffect(() => {
     if (!store) return;
@@ -259,22 +262,39 @@ function MessageEditorPage() {
     const text = messageFor(template, customer);
     const href = `https://wa.me/${customer.phone.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
     window.open(href, "_blank", "noopener,noreferrer");
-
-    if (["miss-you", "one-left", "reward-ready", "promotion"].includes(template.id)) {
-      const { error: logError } = await appSupabase.rpc("staff_record_message_open", {
-        p_customer_id: customer.id,
-        p_template_key: template.id,
-      });
-      setNotice(
-        logError
-          ? "O WhatsApp abriu com a mensagem. Não consegui registrar a abertura no histórico."
-          : "WhatsApp aberto com a mensagem pronta. Revise e toque em Enviar para falar com o cliente.",
-      );
-    } else {
-      setNotice(
-        "WhatsApp aberto com a mensagem pronta. Revise e toque em Enviar para falar com o cliente.",
-      );
+    const templateKey =
+      template.category === "promotion" ? `promotion:${template.id}` : template.id;
+    const { error: logError } = await appSupabase.rpc("staff_record_message_open", {
+      p_customer_id: customer.id,
+      p_template_key: templateKey,
+    });
+    if (logError) {
+      setNotice("O WhatsApp abriu, mas não consegui registrar esta mensagem. Tente novamente.");
+      return;
     }
+    setOpenedMessages((current) => ({ ...current, [customer.id]: { templateKey, sent: false } }));
+    setNotice(
+      "WhatsApp aberto com a mensagem pronta. Depois de enviar, volte aqui e marque como enviada.",
+    );
+  }
+
+  async function confirmMessageSent(customer: MessageCustomer, template: MessageTemplate) {
+    const templateKey =
+      template.category === "promotion" ? `promotion:${template.id}` : template.id;
+    const confirmSentRpc = appSupabase.rpc as unknown as (
+      fn: string,
+      args: { p_customer_id: string; p_template_key: string },
+    ) => Promise<{ data: unknown; error: { message: string } | null }>;
+    const { error: confirmError } = await confirmSentRpc("staff_confirm_message_sent", {
+      p_customer_id: customer.id,
+      p_template_key: templateKey,
+    });
+    if (confirmError) {
+      setNotice("Não consegui salvar a confirmação. Abra a mensagem novamente e tente de novo.");
+      return;
+    }
+    setOpenedMessages((current) => ({ ...current, [customer.id]: { templateKey, sent: true } }));
+    setNotice("Mensagem marcada como enviada. O sistema registra sua confirmação manual.");
   }
 
   return (
@@ -526,6 +546,23 @@ function MessageEditorPage() {
                                 Abrir WhatsApp
                               </button>
                             )}
+                            {openedMessages[customer.id]?.templateKey ===
+                              (actual.category === "promotion"
+                                ? `promotion:${actual.id}`
+                                : actual.id) &&
+                              (openedMessages[customer.id]?.sent ? (
+                                <span className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
+                                  Enviada (confirmado por você)
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => void confirmMessageSent(customer, actual)}
+                                  className="min-h-11 rounded-xl border border-emerald-700 px-4 font-bold text-emerald-800"
+                                >
+                                  Marcar como enviada
+                                </button>
+                              ))}
                           </div>
                         </div>
                         <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm leading-6 text-slate-700">
