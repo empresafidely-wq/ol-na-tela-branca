@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Carimbou demonstração</title>
+<meta name="claude:search" content="Demonstração clicável de um sistema de cartão fidelidade digital para uma barbearia de exemplo. De um lado fica o painel do dono, com QR Code do balcão, carimbos, clientes e avisos; do outro, o celular do cliente, com cadastro e cartão. Visual azul-escuro e laranja. Também chamado de loyalty card ou cartão de carimbos.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#14255c;--deep:#0c1840;--or:#ff5c26;--ord:#b93508;--paper:#fff;--soft:#eef1fb;--ink:#111a38;--mut:#525c7d;--line:#d6dcf0;--card:#14255c}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}
+body{color-scheme:light;background:var(--or);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.1;font-weight:700;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+input,select,textarea{width:100%;min-height:46px;padding:10px 12px;border:1.5px solid #8f9ac0;border-radius:10px;background:#fff;font-size:16px}
+input[type=checkbox]{width:22px;min-height:22px;height:22px;flex:none;accent-color:var(--or)}
+label{display:block;font-weight:500;font-size:15px}label>input,label>select,label>textarea{margin-top:5px;font-weight:400}
+:focus-visible{outline:3px solid #2f6bff;outline-offset:2px}
+.b{min-height:46px;padding:10px 18px;border:0;border-radius:10px;background:var(--navy);color:#fff;font-weight:600}
+.b.o{background:var(--or);color:#1c0a02}.b.l{background:var(--soft);color:var(--navy)}.b:disabled{opacity:.45;cursor:default}
+.w{width:100%}.mut{color:var(--mut)}.sm{font-size:14px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.col{display:grid;gap:14px;align-content:start}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{padding:22px max(4vw,16px) 0;max-width:1320px;margin:auto;color:#1c0a02}
+.top .row{justify-content:space-between}.logo{display:flex;gap:10px;align-items:center;font-size:32px;font-weight:800;letter-spacing:-.02em}
+.logo svg{width:40px}.top p{max-width:52ch;font-size:16px}
+.guide{margin-top:16px;background:var(--deep);color:#fff;border-radius:14px;padding:12px 14px 12px 18px;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.guide div{flex:1 1 280px}.guide b{font-weight:600}.guide i{display:block;height:5px;border-radius:9px;background:#3a4a86;margin-top:8px;overflow:hidden}.guide i::after{content:"";display:block;height:100%;width:var(--p);background:var(--or);transition:width .4s}
+.sw{display:none;gap:6px;margin-top:12px;background:#ffffff55;padding:5px;border-radius:13px}.sw button{flex:1;min-height:46px;border:0;border-radius:9px;background:none;font-weight:600}.sw [aria-pressed=true]{background:#fff}
+</style>
+<header class="top">
+  <div class="row">
+    <h1 class="logo"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M14 4h12c2 0 3 2 2 4l-3 9h-10l-3-9c-1-2 0-4 2-4z" fill="#14255c"/><path d="M6 18h28a3 3 0 0 1 3 3v7H3v-7a3 3 0 0 1 3-3z" fill="#0c1840"/><path d="M5 31h30v5H5z" fill="#fff"/></svg>Carimbou</h1>
+    <p>Demonstração com dados de exemplo. Tudo aqui é simulado: nenhuma mensagem sai de verdade.</p>
+  </div>
+  <div class="guide"><div><b id="gt"></b><i id="gp"></i></div><button class="b o" id="gb" data-a="guide"></button></div>
+  <div class="sw"><button data-a="side" data-v="own">Painel do dono</button><button data-a="side" data-v="cli">Celular do cliente</button></div>
+</header>
+
+<style>
+.stage{max-width:1320px;margin:auto;padding:18px max(4vw,16px) 48px;display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:26px;align-items:start}
+.own{background:#fff;border-radius:20px;overflow:hidden;display:grid;grid-template-columns:172px minmax(0,1fr);min-height:730px;box-shadow:0 14px 0 #d8420f}
+.nav{background:var(--navy);color:#fff;padding:20px 12px;display:flex;flex-direction:column;gap:4px}.nav strong{padding:0 10px 14px;font-size:18px;line-height:1.2}
+.nav button{min-height:44px;border:0;border-radius:9px;background:none;color:#fff;text-align:left;padding:8px 12px;font-weight:500;white-space:nowrap}.nav [aria-current=page]{background:#fff;color:var(--navy);font-weight:600}
+.main{padding:26px clamp(16px,2.4vw,32px)}.main h2{font-size:30px}
+.kp{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;background:var(--soft);border-radius:14px;overflow:hidden}.kp div{padding:16px}.kp div:first-child{background:var(--navy);color:#fff}.kp b{display:block;font-size:38px;line-height:1;font-weight:700}.kp span{font-size:14px}
+.li{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);width:100%;background:none;border-width:1px 0 0;text-align:left}.li:first-child{border-top:0}
+.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--soft);color:var(--navy)}
+.tag{font-size:13px;font-weight:600;padding:4px 9px;border-radius:20px;background:var(--soft);color:var(--navy);white-space:nowrap}.tag.r{background:#ffe2d7;color:#8d2604}.tag.g{background:var(--navy);color:#fff}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:130px;align-items:end;text-align:center;font-size:13px}.wk div{display:flex;flex-direction:column;justify-content:end;height:100%}.wk i{display:block;background:#b9c4ea;border-radius:6px 6px 0 0;margin-top:3px}.wk div:last-child i{background:var(--or)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px}
+.poster{background:var(--navy);color:#fff;border-radius:16px;overflow:hidden;text-align:center;max-width:330px;width:100%;margin:auto}.poster>svg{display:block;width:100%}.poster div{padding:18px 22px 22px}.poster h3{font-size:28px}
+.qr{background:#fff;padding:10px;border-radius:12px;display:block;margin:14px auto;width:170px}.qr svg{display:block;width:100%;height:auto}
+.note{background:var(--soft);border-radius:12px;padding:13px 15px;font-size:15px}.note.r{background:#ffe2d7}
+.pc{color:#fff;border-radius:18px;padding:18px;background:var(--card);position:relative;overflow:hidden}.pc header{display:flex;justify-content:space-between;gap:10px;align-items:start}.pc h3{font-size:20px}.pc header b{font-size:26px;line-height:1;white-space:nowrap}
+.st{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:16px 0}.st span{aspect-ratio:1;border-radius:50%;border:2px dashed #ffffff80;display:grid;place-items:center;font-size:14px}.st .f{border:0;background:#fff;color:var(--card)}.st .new{animation:st .5s cubic-bezier(.2,1.6,.4,1)}.st svg{width:62%}@keyframes st{0%{transform:scale(2.3) rotate(-25deg);opacity:0}}
+.swt{display:flex;gap:10px;flex-wrap:wrap}.swt button{width:46px;height:46px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 1.5px #8f9ac0}.swt [aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,90px);background:var(--deep);color:#fff;padding:13px 20px;border-radius:12px;transition:transform .3s;z-index:9;width:max-content;max-width:calc(100vw - 32px);visibility:hidden}.toast.on{transform:translate(-50%,0);visibility:visible}
+.ph{background:#0a0f22;border-radius:46px;padding:11px;box-shadow:0 14px 0 #d8420f;position:relative}.sc{border-radius:36px;overflow:hidden;height:708px;background:#fff;position:relative;display:flex;flex-direction:column}
+.bar{display:flex;justify-content:space-between;padding:11px 24px 5px;font-size:14px;font-weight:600;flex:none}.in{flex:1;overflow-y:auto;padding:0 18px 22px}
+.hm{background:linear-gradient(#24408f,#0c1840);color:#fff}.clock{text-align:center;padding:34px 0 20px}.clock b{font-size:70px;font-weight:500;line-height:1}
+.ap{border:0;background:none;color:#fff;display:grid;justify-items:center;gap:6px;width:92px;font-size:13px;line-height:1.2}.ap span{width:62px;height:62px;border-radius:16px;display:grid;place-items:center;background:#fff;color:var(--navy)}.ap svg{width:36px}
+.nt{background:#fff;color:var(--ink);border-radius:18px;padding:12px 14px;font-size:14px;margin-bottom:9px;width:100%;border:0;text-align:left}.nt b{display:flex;justify-content:space-between}
+.pop{position:absolute;top:36px;left:10px;right:10px;z-index:3;box-shadow:0 8px 26px #0006;animation:pop .35s;width:auto}@keyframes pop{0%{transform:translateY(-110%)}}
+.hero{margin:0 -18px 18px}.hero svg{display:block;width:100%}.ck{display:flex;gap:10px;font-weight:400;font-size:14px;align-items:start}
+@media(max-width:980px){.own{grid-template-columns:minmax(0,1fr);align-content:start}.nav{flex-direction:row;overflow-x:auto;padding:10px}.nav strong{display:none}.nav button{flex:none}}
+@media(max-width:860px){.sw{display:flex}.stage{grid-template-columns:minmax(0,1fr)}.stage[data-s=own] .ph,.stage[data-s=cli] .own{display:none}.ph{max-width:372px;width:100%;margin:auto}}
+@media(max-width:620px){.two{grid-template-columns:minmax(0,1fr)}.kp{grid-template-columns:1fr 1fr 1fr}.kp div:first-child{grid-column:1/-1}.logo{font-size:28px}}
+</style>
+<main class="stage" id="stage">
+  <section class="own" aria-label="Painel do dono"><nav class="nav" id="nav"></nav><div class="main" id="main"></div></section>
+  <section class="ph" aria-label="Celular do cliente"><div class="sc" id="sc"></div></section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),E=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const sci='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.8 20 17M8.5 16.2 20 7"/></svg>';
+const gift='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-5 0-5-5-2-4 1 .4 2 2 2 4zm0 0c5 0 5-5 2-4-1 .4-2 2-2 4z"/></svg>';
+const cam='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>';
+const scene=`<svg viewBox="0 0 330 170" aria-hidden="true"><path fill="#ff5c26" d="M0 0h330v170H0z"/><path fill="#d8420f" d="M0 138h330v32H0z"/><path fill="#ff7a4d" d="M190 0h70L170 138h-90z"/><rect x="112" y="16" width="106" height="92" rx="46" fill="#14255c"/><rect x="119" y="23" width="92" height="78" rx="39" fill="#cfe0ff"/><path d="M150 24h22l-34 72-12-10z" fill="#eaf2ff"/>
+<g><rect x="34" y="28" width="26" height="92" rx="4" fill="#fff"/><path d="M34 48l26-18v14L34 62zM34 76l26-18v14L34 90zM34 104l26-18v14L34 118z" fill="#14255c"/><path d="M52 28h8v92h-8z" fill="#0c184033"/><rect x="29" y="18" width="36" height="12" rx="6" fill="#0c1840"/><rect x="29" y="118" width="36" height="12" rx="6" fill="#0c1840"/></g>
+<g><path d="M141 156h48l-6-10h-36z" fill="#0c1840"/><path d="M160 122h10v26h-10z" fill="#dfe6fb"/><path d="M138 56h54a9 9 0 0 1 9 9v38h-72V65a9 9 0 0 1 9-9z" fill="#14255c"/><path d="M183 56h9a9 9 0 0 1 9 9v38h-18z" fill="#0c1840"/><rect x="150" y="42" width="30" height="16" rx="6" fill="#0c1840"/><rect x="122" y="102" width="86" height="20" rx="8" fill="#22398a"/><path d="M116 88h22v8h-22zM192 88h22v8h-22z" fill="#fff"/></g>
+<path d="M236 92h78v7h-78z" fill="#0c1840"/><path d="M246 66h13v26h-13z" fill="#fff"/><path d="M249 58h7v8h-7z" fill="#14255c"/><path d="M266 72h16v20h-16z" fill="#14255c"/><path d="M290 62h12v30h-12z" fill="#ffd0bd"/><path d="M248 74h9v8h-9z" fill="#ff5c26"/></svg>`;
+const C=(id,name,tel,n,last,p=0)=>({id,name,tel,n,last,p,ok:true});
+const S0=()=>({side:'own',tab:'ini',day:0,store:{name:'Barbearia Norte',prize:'Barba grátis',goal:5,color:'#14255c'},cs:[C('R7K2','Rafael Lima','(11) 95550-0141',4,-12),C('M3P9','Marcos Teixeira','(11) 95550-0162',2,0),C('D8W4','Diego Prado','(11) 95550-0118',5,-1),C('L5X1','Lucas Moura','(11) 95550-0177',1,-41),C('A9T6','André Souza','(11) 95550-0109',3,-35),C('J2V8','João Batista','(11) 95550-0133',2,-6,1)],log:[{id:'M3P9',t:'10:20',d:0,k:'Carimbo'},{id:'D8W4',t:'18:05',d:-1,k:'Carimbo'}],prizes:1,sel:null,me:null,scr:'home',saved:false,nts:[],pop:null,q:'',f:'all',aud:'all',msg:'Oi, {nome}! Já faz um tempinho. Que tal passar aqui esta semana?',sent:[],stamped:false,fresh:null,form:{n:'',t:'',a:false,p:true}});
+let S=S0(),tt;
+const by=id=>S.cs.find(c=>c.id===id),me=()=>by(S.me),ini=n=>E(n.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase());
+const ago=c=>{const d=S.day-c.last;return d<=0?'Hoje':d===1?'Ontem':'Há '+d+' dias'},gone=c=>S.day-c.last>=30,full=c=>c.n>=S.store.goal;
+const qr=t=>{try{const q=qrcode(0,'M');q.addData(t);q.make();return q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){return '<span>QR indisponível</span>'}};
+const toast=m=>{$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2800)};
+const now=()=>new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+const link=()=>'https://carimbou.example/c/'+(S.store.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'loja');
+const card=(c,small)=>`<div class="pc"><header><div><h3>${E(S.store.name)}</h3><span class="sm">${E(c.name)}</span></div><b>${Math.min(c.n,S.store.goal)}/${S.store.goal}</b></header><div class="st">${Array.from({length:S.store.goal},(_,i)=>`<span class="${i<c.n?'f':''} ${S.fresh===c.id&&i===c.n-1?'new':''}">${i<c.n?sci:i===S.store.goal-1?gift:i+1}</span>`).join('')}</div><p><span class="sm">Prêmio</span><br><b>${E(S.store.prize)}</b></p></div>`;
+const li=(c,r,a='pick')=>`<button class="li" data-a="${a}" data-v="${c.id}"><span class="av">${ini(c.name)}</span><span><b>${E(c.name)}</b><br><span class="mut sm">${E(r)}</span></span>${full(c)?'<span class="tag g">Prêmio liberado</span>':gone(c)?'<span class="tag r">Sumido</span>':`<span class="tag">${c.n} de ${S.store.goal}</span>`}</button>`;
+const found=()=>S.cs.filter(c=>(c.name+c.tel).toLowerCase().includes(S.q.toLowerCase())&&(S.f==='all'||S.f==='gone'&&gone(c)||S.f==='near'&&S.store.goal-c.n===1||S.f==='win'&&full(c)));
+const lst=()=>found().map(c=>li(c,c.tel+' · '+ago(c))).join('')||'<p class="mut">Nenhum cliente aqui.</p>';
+const aud=()=>S.cs.filter(c=>c.ok&&(S.aud==='all'||gone(c)));
+const tabs={ini:'Início',car:'Carimbar',cli:'Clientes',qr:'QR do balcão',avi:'Avisos',edi:'Meu cartão'};
+const V={
+ini(){const t=S.log.filter(l=>l.d===S.day).length,w=[6,9,7,11,14,18,t];const dn=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],b=new Date();b.setDate(b.getDate()+S.day);const mx=Math.max(...w);
+return `<div class="col"><h2>Movimento de hoje</h2><div class="kp"><div><b>${t}</b><span>${t===1?'visita registrada':'visitas registradas'}</span></div><div><b>${S.cs.length}</b><span>clientes</span></div><div><b>${S.cs.filter(gone).length}</b><span>sumidos</span></div><div><b>${S.prizes}</b><span>prêmios</span></div></div>
+<div class="two"><div class="col"><h3>Últimas visitas</h3><div>${S.log.slice(0,5).map(l=>{const c=by(l.id);return c?li(c,l.k+' · '+(l.d===S.day?'hoje':ago({last:l.d}).toLowerCase())+', '+l.t):''}).join('')}</div></div><div class="col"><h3>Visitas em 7 dias</h3><div class="wk">${w.map((n,i)=>{const d=new Date(b);d.setDate(d.getDate()-6+i);return `<div>${n}<i style="height:${n/mx*75}%"></i>${i===6?'Hoje':dn[d.getDay()]}</div>`}).join('')}</div><button class="b o" data-a="tab" data-v="car">Carimbar um cliente</button><button class="b l" data-a="next">Avançar 1 dia na demonstração</button></div></div></div>`},
+car(){const c=by(S.sel);if(!c)return `<div class="col"><h2>Quem chegou?</h2><button class="b o w" data-a="scan" ${S.me?'':'disabled'}>Ler o QR do cliente</button>${S.me?'':'<p class="note">Para ler o QR, primeiro faça o cadastro no celular do cliente. Ou escolha alguém da lista.</p>'}<label for="q">Buscar por nome ou telefone<input id="q" data-i="q" value="${E(S.q)}" autocomplete="off"></label><div id="lst">${lst()}</div></div>`;
+const td=c.last===S.day;return `<div class="col"><button class="b l" style="justify-self:start" data-a="pick" data-v="">Voltar</button><h2>${E(c.name)}</h2><div class="two"><div>${card(c)}</div><div class="col"><p class="mut">Código ${c.id}<br>Última visita: ${ago(c).toLowerCase()}<br>Prêmios já recebidos: ${c.p}</p>${full(c)?`<p class="note r"><b>Cartão completo.</b> Confira o nome e entregue: ${E(S.store.prize)}.</p><button class="b o" data-a="prize">Confirmar entrega do prêmio</button>`:td?'<p class="note">Já recebeu o carimbo de hoje. O limite evita carimbo repetido por engano.</p><button class="b l" data-a="next">Avançar 1 dia na demonstração</button>':'<button class="b o" data-a="stamp">Dar 1 carimbo</button>'}${S.undo&&S.undo.c.id===c.id?'<button class="b l" data-a="undo">Desfazer último registro</button>':''}</div></div></div>`},
+cli(){return `<div class="col"><h2>Clientes</h2><div class="two"><label for="q">Buscar<input id="q" data-i="q" value="${E(S.q)}" autocomplete="off"></label><label for="f">Mostrar<select id="f" data-i="f">${[['all','Todos'],['gone','Sumidos há 30 dias'],['near','Falta 1 carimbo'],['win','Prêmio liberado']].map(o=>`<option value="${o[0]}" ${S.f===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></label></div><div id="lst">${lst()}</div></div>`},
+qr(){return `<div class="two"><div class="col"><h2>QR do balcão</h2><p>Este QR é o mesmo para todos. O cliente aponta a câmera e cai direto no cadastro.</p><p class="note">Imprima em A5 e deixe no balcão, no espelho ou perto do caixa.</p><p class="mut sm" style="overflow-wrap:anywhere">${E(link())}</p><button class="b o" data-a="open">Simular a leitura no celular</button></div><div class="poster">${scene}<div><h3>Ganhe ${E(S.store.prize.toLowerCase())}</h3><span class="qr">${qr(link())}</span><p>Aponte a câmera e crie seu cartão. Leva menos de 1 minuto.</p></div></div></div>`},
+avi(){const a=aud();return `<div class="two"><div class="col"><h2>Avisos</h2><label for="aud">Para quem<select id="aud" data-i="aud"><option value="all" ${S.aud==='all'?'selected':''}>Todos que aceitaram</option><option value="gone" ${S.aud==='gone'?'selected':''}>Sumidos há 30 dias</option></select></label><label for="msg">Mensagem<textarea id="msg" data-i="msg" rows="4" maxlength="160">${E(S.msg)}</textarea></label><p class="mut sm">Escreva {nome} para usar o primeiro nome de cada cliente.</p><button class="b o" data-a="send" ${a.length?'':'disabled'}>Enviar para ${a.length} ${a.length===1?'cliente':'clientes'}</button><button class="b l" data-a="copy">Copiar para mandar no WhatsApp</button></div><div class="col"><h3>Como chega</h3><div class="note"><div class="nt" style="margin:0" id="prev">${nt(txt(me()||S.cs[0]))}</div></div><h3>Enviados</h3>${S.sent.map(s=>`<p class="note"><b>${s.n} ${s.n===1?'cliente':'clientes'}</b>, ${s.t}<br>${E(s.m)}</p>`).join('')||'<p class="mut">Nenhum aviso enviado ainda.</p>'}</div></div>`},
+edi(){const s=S.store;return `<div class="two"><div class="col"><h2>Meu cartão</h2><label for="sn">Nome do negócio<input id="sn" data-i="name" maxlength="28" value="${E(s.name)}"></label><label for="sp">Prêmio<input id="sp" data-i="prize" maxlength="28" value="${E(s.prize)}"></label><label for="sg">Carimbos para ganhar<select id="sg" data-i="goal">${[5,8,10].map(n=>`<option ${n===s.goal?'selected':''}>${n}</option>`).join('')}</select></label><div><p style="font-weight:500;font-size:15px;margin-bottom:8px">Cor</p><div class="swt">${[['#14255c','Azul'],['#8f1f2f','Vinho'],['#17513f','Verde'],['#26262b','Preto'],['#6b2a86','Roxo']].map(c=>`<button data-a="color" data-v="${c[0]}" aria-label="${c[1]}" aria-pressed="${s.color===c[0]}" style="background:${c[0]}"></button>`).join('')}</div></div></div><div class="col"><h3>Prévia</h3><div id="pv">${card({id:'x',name:'Nome do cliente',n:3})}</div></div></div>`}};
+const txt=c=>S.msg.replaceAll('{nome}',c.name.split(' ')[0]);
+const nt=(m,t)=>`<b><span>${E(S.store.name)}</span><span class="mut" style="font-weight:400">${t||'agora'}</span></b>${E(m)}`;
+const P={
+home(){return `<div class="in hm"><div class="clock"><b>${now()}</b></div>${S.nts.slice(0,4).map(n=>`<button class="nt" data-a="scr" data-v="card">${nt(n.m,n.t)}</button>`).join('')}<div class="row" style="margin-top:18px;align-items:start"><button class="ap" data-a="open"><span>${cam}</span>Câmera (ler QR)</button>${S.saved?`<button class="ap" data-a="scr" data-v="card"><span style="background:var(--card);color:#fff;box-shadow:0 0 0 2px #fff">${sci}</span>${E(S.store.name)}</button>`:''}</div></div>`},
+form(){const f=S.form;return `<div class="in"><div class="hero">${scene}</div><div class="col"><h2 style="font-size:27px">Seu cartão da ${E(S.store.name)}</h2><p>Junte ${S.store.goal} carimbos e ganhe <b>${E(S.store.prize.toLowerCase())}</b>.</p><label for="fn">Seu nome<input id="fn" data-i="n" autocomplete="off" value="${E(f.n)}" placeholder="Ex.: Pedro Alves"></label><label for="ft">WhatsApp<input id="ft" data-i="t" inputmode="tel" autocomplete="off" value="${E(f.t)}" placeholder="(11) 95550-0100"></label><label class="ck"><input type="checkbox" id="fa" data-i="a" ${f.a?'checked':''} style="margin:0">Aceito a política de privacidade</label><label class="ck"><input type="checkbox" id="fp" data-i="p" ${f.p?'checked':''} style="margin:0">Quero receber promoções (opcional)</label><p id="er" class="sm" role="alert" style="color:#a92c04;font-weight:600"></p><button class="b o w" data-a="join">Criar meu cartão</button><button class="b l w" data-a="fill">Preencher com um exemplo</button></div></div>`},
+ready(){return `<div class="in"><div class="col" style="padding-top:18px"><h2 style="font-size:28px">Pronto, ${E(me().name.split(' ')[0])}!</h2>${card(me())}<p>Guarde o cartão para achar fácil na próxima visita.</p><button class="b o w" data-a="save" data-v="Tela inicial">Colocar na tela inicial</button><button class="b w" data-a="save" data-v="Carteira do Google">Salvar na Carteira do Google</button><button class="b l w" data-a="save" data-v="WhatsApp">Receber o link no WhatsApp</button></div></div>`},
+card(){const c=me();if(!c)return P.form();const f=S.store.goal-c.n;return `<div class="in"><div class="col" style="padding-top:12px">${card(c)}<p style="font-size:18px;font-weight:600;text-align:center">${f>0?`Falta${f>1?'m':''} ${f} carimbo${f>1?'s':''} para o prêmio`:'Prêmio liberado! Mostre no balcão.'}</p><div class="note" style="text-align:center">Mostre este código no balcão<span class="qr" style="width:150px;margin-bottom:8px">${qr('CARIMBOU:'+c.id)}</span><b>${c.id}</b></div><button class="b l w" data-a="scr" data-v="home">Ir para a tela do celular</button></div></div>`}};
+const step=()=>!S.me?(S.scr==='form'?[1,'O cliente digita nome e WhatsApp e cria o cartão','Preencher por mim']:[0,'O cliente aponta a câmera para o QR do balcão','Simular a leitura']):!S.saved?[2,'Cartão criado. Agora ele guarda no celular','Ver o cartão']:!S.stamped?[3,'Na visita, o dono lê o QR do cliente e carimba','Ler o QR do cliente']:!S.sent.length?[4,'Cliente sumiu? Mande um aviso e veja chegar no celular','Abrir avisos']:[5,'Esse é o ciclo completo. Mexa à vontade','Recomeçar'];
+function draw(){document.documentElement.style.setProperty('--card',S.store.color);$('stage').dataset.s=S.side;document.querySelectorAll('.sw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.side));
+const g=step();$('gt').textContent=g[1];$('gb').textContent=g[2];$('gp').style.setProperty('--p',g[0]*20+'%');
+$('nav').innerHTML=`<strong>${E(S.store.name)}</strong>`+Object.entries(tabs).map(([k,v])=>`<button data-a="tab" data-v="${k}" ${k===S.tab?'aria-current="page"':''}>${v}</button>`).join('');
+$('main').innerHTML=V[S.tab]();phone();S.fresh=null}
+function phone(){const h=S.scr==='home';$('sc').innerHTML=`<div class="bar" style="${h?'background:#24408f;color:#fff':''}"><span>${now()}</span><span>5G</span></div>`+P[S.scr]()+(S.pop&&!h?`<button class="nt pop" data-a="scr" data-v="card">${nt(S.pop)}</button>`:'')}
+let pt;const ping=(m)=>{S.nts.unshift({m,t:now()});S.pop=m;clearTimeout(pt);pt=setTimeout(()=>{S.pop=null;phone()},5000)};
+const A={
+side(v){S.side=v},tab(v){S.tab=v;S.sel=null;S.q='';S.f='all'},pick(v){S.sel=v||null;S.tab='car'},scr(v){S.scr=v;S.pop=null},
+open(){S.side='cli';S.scr=S.me?'card':'form'},
+fill(){S.form={n:'Pedro Alves',t:'(11) 95550-0100',a:true,p:true}},
+join(){const f=S.form,d=f.t.replace(/\D/g,'');const er=f.n.trim().length<2?'Digite o seu nome.':d.length<10?'Digite o WhatsApp com DDD.':S.cs.some(c=>c.tel.replace(/\D/g,'')===d)?'Este número já tem cartão. Peça ajuda no balcão.':!f.a?'Aceite a política para continuar.':'';if(er){$('er').textContent=er;return 1}
+const id=Array.from({length:4},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random()*31|0]).join('');S.cs.unshift({id,name:f.n.trim(),tel:f.t,n:0,last:S.day-1,p:0,ok:f.p});S.me=id;S.scr='ready';toast('Novo cliente no painel: '+f.n.trim())},
+save(v){S.saved=true;S.scr='home';toast(v==='WhatsApp'?'Simulado: link enviado no WhatsApp':'Simulado: cartão salvo em '+v)},
+scan(){S.sel=S.me},
+stamp(){const c=by(S.sel);S.undo={c:{...c},pr:S.prizes};c.n++;c.last=S.day;S.fresh=c.id;S.log.unshift({id:c.id,t:now(),d:S.day,k:'Carimbo'});if(c.id===S.me){S.stamped=true;S.scr='card';ping(full(c)?'Cartão completo! Seu prêmio: '+S.store.prize:`Carimbou! Você tem ${c.n} de ${S.store.goal}.`)}toast('Carimbo registrado para '+c.name)},
+prize(){const c=by(S.sel);S.undo={c:{...c},pr:S.prizes};c.n=0;c.p++;S.prizes++;c.last=S.day;S.log.unshift({id:c.id,t:now(),d:S.day,k:'Prêmio entregue'});if(c.id===S.me)ping('Prêmio entregue. Um novo cartão já começou!');toast('Prêmio entregue')},
+undo(){const u=S.undo;Object.assign(by(u.c.id),u.c);S.prizes=u.pr;S.log.shift();S.undo=null;toast('Registro desfeito')},
+next(){S.day++;S.undo=null;toast('Passou 1 dia na demonstração')},
+color(v){S.store.color=v},
+send(){const a=aud();if(!S.msg.trim()){toast('Escreva a mensagem');return}S.sent.unshift({n:a.length,m:S.msg,t:now()});if(a.some(c=>c.id===S.me)){S.scr='home';ping(txt(me()))}toast('Simulado: aviso enviado para '+a.length)},
+copy(){navigator.clipboard?.writeText(S.msg).then(()=>toast('Mensagem copiada'),()=>toast('Não deu para copiar. Selecione o texto.'))},
+guide(){const g=step()[0];if(g===1){S.side='cli';A.fill();A.join()}else if(g<1)A.open();else if(g===2){S.side='cli';S.scr='ready'}else if(g===3){S.side='own';S.tab='car';S.sel=S.me}else if(g===4){S.side='own';S.tab='avi';S.aud='all'}else S=S0()}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const n=b.dataset.a;if(!A[n](b.dataset.v))draw()});
+document.addEventListener('input',e=>{const i=e.target.dataset.i;if(!i)return;const v=e.target.type==='checkbox'?e.target.checked:e.target.value;
+if('ntap'.includes(i)&&i.length===1)S.form[i]=v;
+else if(i==='q'||i==='f'){S[i]=v;$('lst').innerHTML=lst()}
+else if(i==='aud'){S.aud=v;draw()}
+else if(i==='msg'){S.msg=v;$('prev').innerHTML=nt(txt(me()||S.cs[0]))}
+else{S.store[i]=i==='goal'?+v:v;if(i==='goal')S.cs.forEach(c=>c.n=Math.min(c.n,+v));$('pv').innerHTML=card({id:'x',name:'Nome do cliente',n:3});$('nav').firstChild.textContent=S.store.name;phone()}});
+const start=d=>{if(d&&d.cs)S=d;S.tab=S.tab==='ini'&&!d?.cs?'qr':S.tab;draw()};
+window.claude?.hot?.snapshot(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

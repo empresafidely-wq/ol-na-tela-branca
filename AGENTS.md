@@ -28,3 +28,12 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Local development conventions
+
+- Keep the current TanStack Start, React, TypeScript, Tailwind, Supabase and Bun stack.
+- Keep public interface copy in Brazilian Portuguese and make mobile layouts the default.
+- Never place service-role, Stripe secret, webhook, or other private keys in browser code or `VITE_` variables.
+- Do not use sample customers or simulated business data in production routes.
+- Run `bun run lint`, `bun run typecheck`, `bun run test`, and `bun run build` before a stage commit when dependencies are available.
+- Put product decisions and configuration limitations in `docs/`.

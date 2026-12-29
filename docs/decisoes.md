@@ -1,0 +1,10 @@
+# Decisões do projeto
+
+## 2026-12-29
+
+- Manter TanStack Start, React, TypeScript, Tailwind e o cliente Supabase já conectado.
+- Usar português do Brasil e o visual da referência como direção: azul-marinho, laranja, fundo claro, cartões em destaque e controles confortáveis para toque. Não reutilizar a simulação, seus dados ou sua lógica.
+- Não criar outro projeto Supabase nem incluir segredos no repositório.
+- O usuário pediu para implementar pelo Codex, sem gastar créditos do Lovable. Essa instrução substitui o fluxo de banco indicado no `AGENTS.md`; as mudanças serão versionadas em `supabase/migrations/` e aplicadas somente ao Supabase já conectado.
+- Não usar dados de demonstração no produto real. Até o esquema e as funções seguras existirem, os fluxos dependentes do banco devem mostrar indisponibilidade com instrução clara.
+- Usar `America/Sao_Paulo` como fuso padrão, com datas persistidas em UTC.
