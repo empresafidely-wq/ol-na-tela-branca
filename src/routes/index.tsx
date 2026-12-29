@@ -98,6 +98,66 @@ function HomePage() {
           )}
         </div>
       </section>
+      <section className="mx-auto grid max-w-6xl gap-8 px-5 py-12 md:grid-cols-[1fr_.8fr] md:py-16">
+        <div>
+          <p className="text-sm font-bold uppercase tracking-wide text-[#ff5c26]">
+            Comece sem cobrança
+          </p>
+          <h2 className="mt-2 text-3xl font-extrabold text-[#14255c]">
+            Seu primeiro cartão é grátis para testar.
+          </h2>
+          <p className="mt-3 max-w-xl leading-7 text-slate-600">
+            Crie o programa, convide clientes pelo QR e acompanhe os carimbos no painel. O teste
+            grátis não pede dados de cartão.
+          </p>
+          <Link
+            to="/criar"
+            className="mt-5 inline-flex min-h-12 items-center rounded-xl bg-[#ff5c26] px-6 font-bold text-white"
+          >
+            Criar meu cartão
+          </Link>
+        </div>
+        <div className="rounded-3xl border border-slate-200 bg-white p-6">
+          <h2 className="text-xl font-bold text-[#14255c]">Perguntas rápidas</h2>
+          <details className="mt-4 border-b border-slate-200 pb-4">
+            <summary className="cursor-pointer py-2 font-semibold">
+              O cliente precisa instalar algo?
+            </summary>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              Não. Ele abre o QR no navegador do celular.
+            </p>
+          </details>
+          <details className="border-b border-slate-200 py-4">
+            <summary className="cursor-pointer py-2 font-semibold">
+              O que acontece se trocar de celular?
+            </summary>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              A loja pode liberar o acesso de novo. Os carimbos ficam no banco da loja.
+            </p>
+          </details>
+          <details className="pt-4">
+            <summary className="cursor-pointer py-2 font-semibold">
+              As mensagens são enviadas automaticamente?
+            </summary>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              Não. O WhatsApp abre com o texto pronto e a loja decide se envia.
+            </p>
+          </details>
+        </div>
+      </section>
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-slate-600">
+          <span>Carimbou · cartões fidelidade para pequenos negócios</span>
+          <div className="flex gap-4">
+            <Link to="/privacidade" className="underline">
+              Privacidade
+            </Link>
+            <Link to="/termos" className="underline">
+              Termos
+            </Link>
+          </div>
+        </div>
+      </footer>
     </main>
   );
 }
