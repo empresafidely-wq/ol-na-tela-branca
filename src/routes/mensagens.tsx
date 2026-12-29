@@ -24,6 +24,39 @@ type MessageCustomer = MessageCustomerState & {
 };
 type Segment = "all" | "check-in" | "one-left" | "reward-ready" | "miss-you" | "welcome";
 const CUSTOM_STORAGE_PREFIX = "carimbou:message-templates:";
+const SEGMENTS: { id: Segment; title: string; description: string; templateId?: string }[] = [
+  { id: "all", title: "Todos os clientes", description: "Veja a lista completa." },
+  {
+    id: "check-in",
+    title: "Visita recente",
+    description: "Agradeça quem carimbou hoje ou ontem.",
+    templateId: "check-in",
+  },
+  {
+    id: "one-left",
+    title: "Falta 1 carimbo",
+    description: "Convide quem está perto de liberar o prêmio.",
+    templateId: "one-left",
+  },
+  {
+    id: "reward-ready",
+    title: "Prêmio disponível",
+    description: "Avise quem já pode resgatar.",
+    templateId: "reward-ready",
+  },
+  {
+    id: "miss-you",
+    title: "Sem vir há 30 dias",
+    description: "Chame clientes que estão sumidos.",
+    templateId: "miss-you",
+  },
+  {
+    id: "welcome",
+    title: "Boas-vindas",
+    description: "Clientes que ainda não receberam carimbo.",
+    templateId: "welcome",
+  },
+];
 
 function MessageEditorPage() {
   const { store, loading, error } = useStoreAccess();
@@ -151,19 +184,19 @@ function MessageEditorPage() {
 
   const templates = useMemo(() => [...PRESET_TEMPLATES, ...customTemplates], [customTemplates]);
   const chosenTemplate = templates.find((template) => template.id === selectedTemplateId);
-  const audience = useMemo(
-    () =>
-      rows.filter((customer) => {
-        if (chosenTemplate?.category === "promotion" && !customer.acceptedPromotions) return false;
-        if (segment === "all") return true;
-        if (segment === "miss-you") {
-          const inactiveDays = daysSince(customer.lastStampAt);
-          return inactiveDays !== null && inactiveDays >= 30;
-        }
-        return recommendationFor(customer) === segment;
-      }),
-    [chosenTemplate?.category, rows, segment],
-  );
+  const segmentCustomers = (target: Segment) =>
+    rows.filter((customer) => {
+      if (target === "all") return true;
+      if (target === "miss-you") {
+        const inactiveDays = daysSince(customer.lastStampAt);
+        return inactiveDays !== null && inactiveDays >= 30;
+      }
+      return recommendationFor(customer) === target;
+    });
+  const audience = segmentCustomers(segment).filter((customer) => {
+    if (chosenTemplate?.category === "promotion" && !customer.acceptedPromotions) return false;
+    return true;
+  });
 
   function templateFor(customer: MessageCustomer) {
     if (selectedTemplateId !== "recommended" && chosenTemplate) return chosenTemplate;
@@ -378,21 +411,54 @@ function MessageEditorPage() {
               </p>
             </section>
 
-            <label className="mt-5 block text-sm font-semibold text-[#14255c]">
-              Mostrar clientes
-              <select
-                value={segment}
-                onChange={(event) => setSegment(event.target.value as Segment)}
-                className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4"
-              >
-                <option value="all">Todos os clientes</option>
-                <option value="check-in">Carimbo recente</option>
-                <option value="one-left">Falta 1 carimbo</option>
-                <option value="reward-ready">Prêmio disponível</option>
-                <option value="miss-you">Sem carimbo há 30 dias ou mais</option>
-                <option value="welcome">Sem carimbos registrados</option>
-              </select>
-            </label>
+            <section className="mt-5" aria-labelledby="message-audiences-title">
+              <div className="mb-3">
+                <h2 id="message-audiences-title" className="text-lg font-bold text-[#14255c]">
+                  Quem você quer chamar?
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Escolha uma situação para ver os clientes e a mensagem sugerida.
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {SEGMENTS.map((item) => {
+                  const members = segmentCustomers(item.id);
+                  const previewCustomer = members[0];
+                  const previewTemplate = templates.find(
+                    (template) => template.id === (item.templateId ?? "check-in"),
+                  )!;
+                  const active = segment === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setSegment(item.id)}
+                      className={`rounded-2xl border p-4 text-left transition ${
+                        active
+                          ? "border-[#14255c] bg-[#eef1fb] ring-1 ring-[#14255c]"
+                          : "border-slate-200 bg-white hover:border-slate-400"
+                      }`}
+                    >
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[#14255c]">{item.title}</span>
+                        <span className="rounded-full bg-white px-3 py-1 text-sm font-bold text-[#14255c]">
+                          {members.length}
+                        </span>
+                      </span>
+                      <span className="mt-2 block text-sm leading-5 text-slate-600">
+                        {item.description}
+                      </span>
+                      {previewCustomer && item.templateId && (
+                        <span className="mt-3 block border-t border-slate-200 pt-3 text-xs leading-5 text-slate-600">
+                          Exemplo: {messageFor(previewTemplate, previewCustomer)}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
 
             {notice && (
               <p role="status" className="mt-4 rounded-xl bg-[#eef1fb] p-3 text-sm text-[#14255c]">
