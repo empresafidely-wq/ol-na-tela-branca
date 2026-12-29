@@ -8,3 +8,7 @@
 - O usuário pediu para implementar pelo Codex, sem gastar créditos do Lovable. Essa instrução substitui o fluxo de banco indicado no `AGENTS.md`; as mudanças serão versionadas em `supabase/migrations/` e aplicadas somente ao Supabase já conectado.
 - Não usar dados de demonstração no produto real. Até o esquema e as funções seguras existirem, os fluxos dependentes do banco devem mostrar indisponibilidade com instrução clara.
 - Usar `America/Sao_Paulo` como fuso padrão, com datas persistidas em UTC.
+- Fluxos públicos de cartão usam funções no servidor e cookies `HttpOnly`; sem `SUPABASE_SERVICE_ROLE_KEY`, cadastro, recuperação e links pessoais ficam desativados em vez de expor tabelas de clientes.
+- Mensagens abrem o WhatsApp com texto preenchido; o banco registra só que a janela foi aberta, nunca que a mensagem foi enviada.
+- Não ativar planos pagos enquanto Checkout e webhook Stripe verificável não existirem. Até lá, manter somente o teste grátis.
+- O service worker não guarda páginas de cliente nem respostas autenticadas em cache.

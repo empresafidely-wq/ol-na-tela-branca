@@ -10,13 +10,34 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ClientesRouteImport } from './routes/clientes'
+import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
 import { Route as CriarRouteImport } from './routes/criar'
 import { Route as EntrarRouteImport } from './routes/entrar'
+import { Route as EquipeRouteImport } from './routes/equipe'
+import { Route as MensagensRouteImport } from './routes/mensagens'
 import { Route as PainelRouteImport } from './routes/painel'
+import { Route as PlanosRouteImport } from './routes/planos'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+import { Route as TermosRouteImport } from './routes/termos'
+import { Route as AcessoTokenRouteImport } from './routes/acesso.$token'
+import { Route as CSlugRouteImport } from './routes/c.$slug'
+import { Route as CartaoSlugRouteImport } from './routes/cartao.$slug'
+import { Route as QCodigoRouteImport } from './routes/q.$codigo'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClientesRoute = ClientesRouteImport.update({
+  id: '/clientes',
+  path: '/clientes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfiguracoesRoute = ConfiguracoesRouteImport.update({
+  id: '/configuracoes',
+  path: '/configuracoes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CriarRoute = CriarRouteImport.update({
@@ -29,44 +50,179 @@ const EntrarRoute = EntrarRouteImport.update({
   path: '/entrar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EquipeRoute = EquipeRouteImport.update({
+  id: '/equipe',
+  path: '/equipe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MensagensRoute = MensagensRouteImport.update({
+  id: '/mensagens',
+  path: '/mensagens',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PainelRoute = PainelRouteImport.update({
   id: '/painel',
   path: '/painel',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlanosRoute = PlanosRouteImport.update({
+  id: '/planos',
+  path: '/planos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermosRoute = TermosRouteImport.update({
+  id: '/termos',
+  path: '/termos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AcessoTokenRoute = AcessoTokenRouteImport.update({
+  id: '/acesso/$token',
+  path: '/acesso/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CSlugRoute = CSlugRouteImport.update({
+  id: '/c/$slug',
+  path: '/c/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CartaoSlugRoute = CartaoSlugRouteImport.update({
+  id: '/cartao/$slug',
+  path: '/cartao/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QCodigoRoute = QCodigoRouteImport.update({
+  id: '/q/$codigo',
+  path: '/q/$codigo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/clientes': typeof ClientesRoute
+  '/configuracoes': typeof ConfiguracoesRoute
   '/criar': typeof CriarRoute
   '/entrar': typeof EntrarRoute
+  '/equipe': typeof EquipeRoute
+  '/mensagens': typeof MensagensRoute
   '/painel': typeof PainelRoute
+  '/planos': typeof PlanosRoute
+  '/privacidade': typeof PrivacidadeRoute
+  '/termos': typeof TermosRoute
+  '/acesso/$token': typeof AcessoTokenRoute
+  '/c/$slug': typeof CSlugRoute
+  '/cartao/$slug': typeof CartaoSlugRoute
+  '/q/$codigo': typeof QCodigoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/clientes': typeof ClientesRoute
+  '/configuracoes': typeof ConfiguracoesRoute
   '/criar': typeof CriarRoute
   '/entrar': typeof EntrarRoute
+  '/equipe': typeof EquipeRoute
+  '/mensagens': typeof MensagensRoute
   '/painel': typeof PainelRoute
+  '/planos': typeof PlanosRoute
+  '/privacidade': typeof PrivacidadeRoute
+  '/termos': typeof TermosRoute
+  '/acesso/$token': typeof AcessoTokenRoute
+  '/c/$slug': typeof CSlugRoute
+  '/cartao/$slug': typeof CartaoSlugRoute
+  '/q/$codigo': typeof QCodigoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/clientes': typeof ClientesRoute
+  '/configuracoes': typeof ConfiguracoesRoute
   '/criar': typeof CriarRoute
   '/entrar': typeof EntrarRoute
+  '/equipe': typeof EquipeRoute
+  '/mensagens': typeof MensagensRoute
   '/painel': typeof PainelRoute
+  '/planos': typeof PlanosRoute
+  '/privacidade': typeof PrivacidadeRoute
+  '/termos': typeof TermosRoute
+  '/acesso/$token': typeof AcessoTokenRoute
+  '/c/$slug': typeof CSlugRoute
+  '/cartao/$slug': typeof CartaoSlugRoute
+  '/q/$codigo': typeof QCodigoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/criar' | '/entrar' | '/painel'
+  fullPaths:
+    | '/'
+    | '/clientes'
+    | '/configuracoes'
+    | '/criar'
+    | '/entrar'
+    | '/equipe'
+    | '/mensagens'
+    | '/painel'
+    | '/planos'
+    | '/privacidade'
+    | '/termos'
+    | '/acesso/$token'
+    | '/c/$slug'
+    | '/cartao/$slug'
+    | '/q/$codigo'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/criar' | '/entrar' | '/painel'
-  id: '__root__' | '/' | '/criar' | '/entrar' | '/painel'
+  to:
+    | '/'
+    | '/clientes'
+    | '/configuracoes'
+    | '/criar'
+    | '/entrar'
+    | '/equipe'
+    | '/mensagens'
+    | '/painel'
+    | '/planos'
+    | '/privacidade'
+    | '/termos'
+    | '/acesso/$token'
+    | '/c/$slug'
+    | '/cartao/$slug'
+    | '/q/$codigo'
+  id:
+    | '__root__'
+    | '/'
+    | '/clientes'
+    | '/configuracoes'
+    | '/criar'
+    | '/entrar'
+    | '/equipe'
+    | '/mensagens'
+    | '/painel'
+    | '/planos'
+    | '/privacidade'
+    | '/termos'
+    | '/acesso/$token'
+    | '/c/$slug'
+    | '/cartao/$slug'
+    | '/q/$codigo'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ClientesRoute: typeof ClientesRoute
+  ConfiguracoesRoute: typeof ConfiguracoesRoute
   CriarRoute: typeof CriarRoute
   EntrarRoute: typeof EntrarRoute
+  EquipeRoute: typeof EquipeRoute
+  MensagensRoute: typeof MensagensRoute
   PainelRoute: typeof PainelRoute
+  PlanosRoute: typeof PlanosRoute
+  PrivacidadeRoute: typeof PrivacidadeRoute
+  TermosRoute: typeof TermosRoute
+  AcessoTokenRoute: typeof AcessoTokenRoute
+  CSlugRoute: typeof CSlugRoute
+  CartaoSlugRoute: typeof CartaoSlugRoute
+  QCodigoRoute: typeof QCodigoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -76,6 +232,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clientes': {
+      id: '/clientes'
+      path: '/clientes'
+      fullPath: '/clientes'
+      preLoaderRoute: typeof ClientesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/configuracoes': {
+      id: '/configuracoes'
+      path: '/configuracoes'
+      fullPath: '/configuracoes'
+      preLoaderRoute: typeof ConfiguracoesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/criar': {
@@ -92,6 +262,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EntrarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/equipe': {
+      id: '/equipe'
+      path: '/equipe'
+      fullPath: '/equipe'
+      preLoaderRoute: typeof EquipeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mensagens': {
+      id: '/mensagens'
+      path: '/mensagens'
+      fullPath: '/mensagens'
+      preLoaderRoute: typeof MensagensRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/painel': {
       id: '/painel'
       path: '/painel'
@@ -99,14 +283,74 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PainelRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/planos': {
+      id: '/planos'
+      path: '/planos'
+      fullPath: '/planos'
+      preLoaderRoute: typeof PlanosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/termos': {
+      id: '/termos'
+      path: '/termos'
+      fullPath: '/termos'
+      preLoaderRoute: typeof TermosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/acesso/$token': {
+      id: '/acesso/$token'
+      path: '/acesso/$token'
+      fullPath: '/acesso/$token'
+      preLoaderRoute: typeof AcessoTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/c/$slug': {
+      id: '/c/$slug'
+      path: '/c/$slug'
+      fullPath: '/c/$slug'
+      preLoaderRoute: typeof CSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cartao/$slug': {
+      id: '/cartao/$slug'
+      path: '/cartao/$slug'
+      fullPath: '/cartao/$slug'
+      preLoaderRoute: typeof CartaoSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/q/$codigo': {
+      id: '/q/$codigo'
+      path: '/q/$codigo'
+      fullPath: '/q/$codigo'
+      preLoaderRoute: typeof QCodigoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ClientesRoute: ClientesRoute,
+  ConfiguracoesRoute: ConfiguracoesRoute,
   CriarRoute: CriarRoute,
   EntrarRoute: EntrarRoute,
+  EquipeRoute: EquipeRoute,
+  MensagensRoute: MensagensRoute,
   PainelRoute: PainelRoute,
+  PlanosRoute: PlanosRoute,
+  PrivacidadeRoute: PrivacidadeRoute,
+  TermosRoute: TermosRoute,
+  AcessoTokenRoute: AcessoTokenRoute,
+  CSlugRoute: CSlugRoute,
+  CartaoSlugRoute: CartaoSlugRoute,
+  QCodigoRoute: QCodigoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

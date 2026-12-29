@@ -1,0 +1,285 @@
+import { useEffect, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  getCustomerCard,
+  getPublicStore,
+  registerCustomer,
+  requestCustomerRecovery,
+} from "@/lib/customer.server";
+
+export const Route = createFileRoute("/c/$slug")({
+  loader: async ({ params }) => {
+    const [publicCard, currentCard] = await Promise.all([
+      getPublicStore({ data: { slug: params.slug } }),
+      getCustomerCard({ data: { slug: params.slug } }),
+    ]);
+    return { ...publicCard, customerCard: currentCard.card };
+  },
+  component: CustomerEntryPage,
+});
+
+function CustomerEntryPage() {
+  const { slug } = Route.useParams();
+  const { configured, store, customerCard } = Route.useLoaderData() as {
+    configured: boolean;
+    store: {
+      store_name: string;
+      store_slug: string;
+      brand_color: string;
+      logo_url: string | null;
+      reward_name: string;
+      stamps_required: number;
+    } | null;
+    customerCard: unknown;
+  };
+  const navigate = useNavigate();
+  const register = useServerFn(registerCustomer);
+  const recover = useServerFn(requestCustomerRecovery);
+  const [mode, setMode] = useState<"home" | "create" | "recover">("home");
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [promotionsAccepted, setPromotionsAccepted] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [code, setCode] = useState("");
+
+  useEffect(() => {
+    if (customerCard) void navigate({ to: "/cartao/$slug", params: { slug }, replace: true });
+  }, [customerCard, navigate, slug]);
+
+  async function createCard(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!confirming) {
+      setConfirming(true);
+      return;
+    }
+    if (!privacyAccepted) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await register({
+        data: {
+          slug,
+          fullName,
+          phone,
+          privacyAccepted: true,
+          promotionsAccepted,
+        },
+      });
+      if (!result.configured)
+        setNotice(
+          "Cadastro temporariamente indisponível. A loja precisa concluir a configuração segura do servidor.",
+        );
+      else if (result.status === "existing")
+        setNotice(
+          "Este WhatsApp já tem cartão nesta loja. Use “Já tenho cartão” ou peça ajuda no balcão.",
+        );
+      else if (result.status === "error") setNotice(result.message);
+      else await navigate({ to: "/cartao/$slug", params: { slug } });
+    } catch {
+      setNotice("Confira o nome e o WhatsApp com DDD e tente novamente.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function askForRecovery(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await recover({ data: { slug, phone } });
+      if (!result.configured)
+        setNotice(
+          "A recuperação está indisponível até concluir a configuração segura do servidor.",
+        );
+      else if (!result.sent) setNotice("Pedido enviado. Confirme com o atendente.");
+      else {
+        setCode(result.code);
+        setNotice(
+          "Pedido enviado. Confirme com o atendente e informe o número mostrado nesta tela.",
+        );
+      }
+    } catch {
+      setNotice("Não foi possível enviar agora. Aguarde um pouco e tente novamente.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="grid min-h-screen place-items-center bg-[#f7f8fc] px-4 py-8 text-[#111a38]">
+      <section className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <Link to="/" className="text-xl font-extrabold text-[#14255c]">
+          Carimbou<span className="text-[#ff5c26]">.</span>
+        </Link>
+        {customerCard ? (
+          <p role="status" className="mt-6 rounded-2xl bg-[#eef1fb] p-4 text-[#14255c]">
+            Abrindo seu cartão…
+          </p>
+        ) : !configured ? (
+          <p role="status" className="mt-6 rounded-2xl bg-amber-50 p-4 text-amber-950">
+            O cartão está temporariamente indisponível. A loja precisa configurar o Supabase no
+            servidor.
+          </p>
+        ) : !store ? (
+          <div className="mt-6">
+            <h1 className="text-2xl font-bold">Loja não encontrada</h1>
+            <p className="mt-2 text-slate-600">
+              Confira o QR Code ou peça o endereço atualizado à loja.
+            </p>
+          </div>
+        ) : (
+          <>
+            <h1 className="mt-7 text-3xl font-extrabold text-[#14255c]">{store.store_name}</h1>
+            <p className="mt-3 text-slate-600">
+              Ganhe {store.stamps_required} carimbos e resgate: <strong>{store.reward_name}</strong>
+              .
+            </p>
+            {mode === "home" && (
+              <div className="mt-7 grid gap-3">
+                <button
+                  onClick={() => setMode("create")}
+                  className="min-h-12 rounded-xl bg-[#ff5c26] px-5 font-bold text-white"
+                >
+                  Criar meu cartão
+                </button>
+                <button
+                  onClick={() => setMode("recover")}
+                  className="min-h-12 rounded-xl border border-slate-300 px-5 font-bold text-[#14255c]"
+                >
+                  Já tenho cartão
+                </button>
+              </div>
+            )}
+            {mode === "create" && (
+              <form onSubmit={createCard} className="mt-6 space-y-4">
+                <label className="block text-sm font-semibold">
+                  Seu nome
+                  <input
+                    required
+                    minLength={2}
+                    maxLength={120}
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4 text-base"
+                  />
+                </label>
+                <label className="block text-sm font-semibold">
+                  WhatsApp com DDD
+                  <input
+                    required
+                    type="tel"
+                    autoComplete="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="(11) 99999-9999"
+                    className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4 text-base"
+                  />
+                </label>
+                <label className="flex items-start gap-3 text-sm leading-6">
+                  <input
+                    required
+                    type="checkbox"
+                    checked={privacyAccepted}
+                    onChange={(e) => setPrivacyAccepted(e.target.checked)}
+                    className="mt-1 size-5"
+                  />
+                  <span>
+                    Li e aceito a{" "}
+                    <Link to="/privacidade" className="font-semibold underline">
+                      política de privacidade
+                    </Link>
+                    .
+                  </span>
+                </label>
+                <label className="flex items-start gap-3 text-sm leading-6">
+                  <input
+                    type="checkbox"
+                    checked={promotionsAccepted}
+                    onChange={(e) => setPromotionsAccepted(e.target.checked)}
+                    className="mt-1 size-5"
+                  />
+                  <span>Quero receber ofertas da loja pelo WhatsApp (opcional).</span>
+                </label>
+                {confirming && (
+                  <p className="rounded-xl bg-slate-50 p-3 text-sm font-semibold">
+                    Seu WhatsApp é {phone}?
+                  </p>
+                )}
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <button
+                    disabled={busy || !privacyAccepted}
+                    className="min-h-12 rounded-xl bg-[#14255c] px-5 font-bold text-white disabled:opacity-50"
+                  >
+                    {busy ? "Criando…" : confirming ? "Sim, criar" : "Continuar"}
+                  </button>
+                  {confirming && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirming(false)}
+                      className="min-h-12 rounded-xl border border-slate-300 px-5 font-bold text-[#14255c]"
+                    >
+                      Corrigir
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMode("home")}
+                  className="min-h-11 w-full font-semibold text-[#14255c]"
+                >
+                  Voltar
+                </button>
+              </form>
+            )}
+            {mode === "recover" && (
+              <form onSubmit={askForRecovery} className="mt-6 space-y-4">
+                <label className="block text-sm font-semibold">
+                  WhatsApp com DDD
+                  <input
+                    required
+                    type="tel"
+                    autoComplete="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4 text-base"
+                  />
+                </label>
+                <button
+                  disabled={busy}
+                  className="min-h-12 w-full rounded-xl bg-[#14255c] px-5 font-bold text-white disabled:opacity-50"
+                >
+                  {busy ? "Enviando…" : "Pedir liberação no balcão"}
+                </button>
+                {code && (
+                  <p className="rounded-2xl bg-[#eef1fb] p-4 text-center text-4xl font-black tracking-[.3em] text-[#14255c]">
+                    {code}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setMode("home")}
+                  className="min-h-11 w-full font-semibold text-[#14255c]"
+                >
+                  Voltar
+                </button>
+              </form>
+            )}
+            {notice && (
+              <p
+                role="status"
+                className="mt-4 rounded-xl bg-[#eef1fb] p-3 text-sm leading-6 text-[#14255c]"
+              >
+                {notice}
+              </p>
+            )}
+          </>
+        )}
+      </section>
+    </main>
+  );
+}

@@ -1,23 +1,43 @@
 # Configuração pendente
 
-## Estado encontrado
+## Projeto Supabase existente
 
-- O app já tem `VITE_SUPABASE_URL`, `VITE_SUPABASE_PROJECT_ID` e `VITE_SUPABASE_PUBLISHABLE_KEY` no ambiente local. Os valores não são copiados para este documento.
-- O cliente Supabase está configurado, mas os tipos do app ainda não contêm tabelas ou funções de negócio.
-- A pasta `supabase/migrations/` não existia no início. A migração será versionada pelo Codex conforme o pedido do usuário e aplicada ao projeto Supabase já conectado, sem criar outro banco.
-- Não há configuração de Stripe no ambiente. A cobrança deve ficar indisponível até as chaves de teste e o webhook serem configurados.
-- Bun não está disponível nesta sessão. As dependências foram instaladas com pnpm apenas para verificações locais, sem manter um lockfile pnpm no repositório.
+1. Abra o projeto já conectado, com referência `fwyyvumycwfltuozezsi`.
+2. Confira o histórico de migrations e aplique, nessa ordem, somente as que ainda não constam como aplicadas: `20261229000100_carimbou_base.sql`, `20261229000200_customer_stamps.sql` e `20261229000300_access_and_operations.sql`.
+3. Confirme RLS nas tabelas e teste com contas separadas de dono e atendente.
+4. Configure Auth para enviar códigos de entrada por e-mail. Convites de atendentes também dependem do envio de e-mail do Supabase.
+5. Configure backup diário e teste uma restauração antes de usar com lojas reais. Confirme a retenção incluída no plano.
 
-## Passos no Supabase
+As migrations acrescentam objetos e funções; não removem registros. Não rode SQL manualmente em tabelas de produção sem conferir o histórico. Nenhuma migration foi aplicada ao banco durante esta sessão.
 
-1. Confirme que o projeto selecionado no painel Supabase é o já conectado ao app. O schema `public` foi verificado como vazio antes da migração inicial.
-2. Aplique as migrações versionadas em `supabase/migrations/` no projeto existente. A primeira migração só cria objetos novos e não remove dados.
-3. Confirme que RLS está ativada e revise as políticas e funções antes de usar com lojas reais.
-4. Configure o envio de e-mail de autenticação no Supabase e teste o código de entrada.
-5. Configure backup diário e teste uma restauração antes de usar com clientes reais. Confirme no plano da hospedagem quais retenções estão incluídas.
-6. Para cobrança, só na Etapa 4, configure chaves Stripe de teste e endpoint de webhook de teste como segredos do ambiente de servidor. Nunca use variáveis `VITE_` para segredos.
-7. Gere os tipos Supabase com o CLI após aplicar as migrações e valide lint, tipos, testes e build com o gerenciador compatível com o projeto.
+## Segredos do servidor
 
-## Chaves Stripe
+Para habilitar cadastro do cliente, cookie de sessão, pedido de carimbo pelo cartão e recuperação, configure estes valores no ambiente privado do servidor:
 
-Ainda não configuradas. Até a Etapa 4, mantenha cobrança desativada e ofereça somente o teste grátis. Não mostre checkout como disponível e não marque assinatura como paga sem confirmação de webhook verificado.
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+
+Nunca use `VITE_` em uma chave privada, nem coloque a chave de serviço no navegador ou no Git. Sem ela, as ações de cliente permanecem desativadas com aviso.
+
+## Stripe
+
+Checkout e webhook ainda não estão implementados, então os planos pagos continuam indisponíveis. Quando a integração estiver pronta, use apenas credenciais de teste:
+
+- `STRIPE_SECRET_KEY` com prefixo `sk_test_`
+- `STRIPE_WEBHOOK_SECRET` com prefixo `whsec_`
+
+Armazene ambos como segredos do servidor, configure uma URL de webhook de teste e valide a assinatura antes de alterar uma assinatura no banco. Não coloque essas chaves em `VITE_`.
+
+## Domínio e publicação
+
+- Conecte a Lovable ao repositório `empresafidely-wq/ol-na-tela-branca` com a branch `main`.
+- Publique em HTTPS. Cookies do cartão usam `Secure` em produção.
+- Atualize as URLs permitidas do Supabase Auth para o domínio publicado e mantenha a URL local somente para desenvolvimento.
+- Teste `/c/{loja}`, entrada por e-mail e painel no domínio final.
+
+## Limitações para revisar
+
+- QR para imprimir e câmera ainda faltam.
+- `/privacidade` e `/termos` são rascunhos e precisam da revisão da loja e de orientação jurídica.
+- Ainda não houve teste de backup, recuperação de dados ou aparelhos físicos.

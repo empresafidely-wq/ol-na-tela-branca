@@ -1,281 +1,384 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useCallback, useEffect, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { appSupabase } from "@/lib/supabase-app";
-
-type Store = {
-  id: string;
-  name: string;
-  slug: string;
-  brand_color: string;
-  stamp_interval_minutes: number;
-  max_stamps_per_day: number;
-  inactive_days: number;
-};
-type Program = { reward_name: string; stamps_required: number; version: number };
+import { PanelFrame, PanelState } from "@/components/panel-nav";
+import { useStoreAccess } from "@/hooks/use-store-access";
 
 export const Route = createFileRoute("/painel")({ component: DashboardPage });
 
+type RequestRow = {
+  id: string;
+  kind: "stamp" | "recovery";
+  name: string;
+  created_at: string;
+  code?: string;
+};
+
+function recoveryChoices(code: string) {
+  const choices = new Set([code]);
+  while (choices.size < 3)
+    choices.add(String(crypto.getRandomValues(new Uint8Array(1))[0]! % 100).padStart(2, "0"));
+  return Array.from(choices).sort();
+}
+
 function DashboardPage() {
-  const navigate = useNavigate();
-  const [store, setStore] = useState<Store | null>(null);
-  const [program, setProgram] = useState<Program | null>(null);
-  const [email, setEmail] = useState("");
-  const [notice, setNotice] = useState("Carregando dados da loja…");
-  const [busy, setBusy] = useState(true);
-  const [editingCard, setEditingCard] = useState(false);
-  const [savingCard, setSavingCard] = useState(false);
-  const [cardMessage, setCardMessage] = useState("");
+  const { store, role, loading, error } = useStoreAccess();
+  const [metrics, setMetrics] = useState({ customers: 0, today: 0, dormant: 0, rewards: 0 });
+  const [requests, setRequests] = useState<RequestRow[]>([]);
+  const [notice, setNotice] = useState("");
+  const [busyId, setBusyId] = useState("");
+  const [search, setSearch] = useState("");
+  const [results, setResults] = useState<
+    { cardId: string; customer: string; balance: number; required: number }[]
+  >([]);
+
+  const refresh = useCallback(async () => {
+    if (!store) return;
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const dormantBefore = new Date(
+      Date.now() - store.inactive_days * 24 * 60 * 60 * 1000,
+    ).toISOString();
+    const [customers, stamps, rewards, inactive, stampQueue, recoveryQueue] = await Promise.all([
+      appSupabase
+        .from("customers")
+        .select("id", { count: "exact", head: true })
+        .eq("store_id", store.id),
+      appSupabase
+        .from("stamp_events")
+        .select("id", { count: "exact", head: true })
+        .eq("store_id", store.id)
+        .eq("event_type", "stamp")
+        .gte("created_at", since),
+      appSupabase
+        .from("redemptions")
+        .select("id", { count: "exact", head: true })
+        .eq("store_id", store.id),
+      appSupabase
+        .from("customers")
+        .select("id", { count: "exact", head: true })
+        .eq("store_id", store.id)
+        .lt("last_access_at", dormantBefore),
+      appSupabase
+        .from("stamp_requests")
+        .select("id,created_at,cards!inner(customers!inner(full_name))")
+        .eq("store_id", store.id)
+        .eq("status", "pending")
+        .gt("expires_at", new Date().toISOString())
+        .order("created_at"),
+      appSupabase
+        .from("recovery_requests")
+        .select("id,created_at,verification_code,customers(full_name)")
+        .eq("store_id", store.id)
+        .eq("status", "pending")
+        .gt("expires_at", new Date().toISOString())
+        .order("created_at"),
+    ]);
+    setMetrics({
+      customers: customers.count ?? 0,
+      today: stamps.count ?? 0,
+      dormant: inactive.count ?? 0,
+      rewards: rewards.count ?? 0,
+    });
+    const stampRows = (stampQueue.data ?? []).map((row) => ({
+      id: row.id,
+      kind: "stamp" as const,
+      created_at: row.created_at,
+      name: (row.cards as unknown as { customers: { full_name: string } }).customers.full_name,
+    }));
+    const recoveryRows = (recoveryQueue.data ?? []).map((row) => ({
+      id: row.id,
+      kind: "recovery" as const,
+      created_at: row.created_at,
+      name: (row.customers as unknown as { full_name: string } | null)?.full_name ?? "Cliente",
+      code: row.verification_code ?? "",
+    }));
+    if (
+      [customers, stamps, rewards, inactive, stampQueue, recoveryQueue].some((query) => query.error)
+    ) {
+      setNotice(
+        "Algumas informações não carregaram. Aplique as migrations mais recentes no Supabase e atualize o painel.",
+      );
+    }
+    setRequests(
+      [...stampRows, ...recoveryRows].sort((a, b) => a.created_at.localeCompare(b.created_at)),
+    );
+  }, [store]);
 
   useEffect(() => {
-    let active = true;
-    async function load() {
-      const {
-        data: { user },
-      } = await appSupabase.auth.getUser();
-      if (!user) {
-        await navigate({ href: "/entrar" });
-        return;
-      }
-      setEmail(user.email ?? "");
-      const { data, error } = await appSupabase
-        .from("stores")
-        .select("id,name,slug,brand_color,stamp_interval_minutes,max_stamps_per_day,inactive_days")
-        .limit(2);
-      if (!active) return;
-      if (error)
-        setNotice(
-          "Não foi possível carregar sua loja. Confira se a migração do Carimbou foi aplicada ao Supabase.",
-        );
-      else if (!data?.length)
-        setNotice("Ainda não há loja vinculada a esta conta. Crie seu cartão para começar.");
-      else if (data.length > 1)
-        setNotice(
-          "Esta conta tem mais de uma loja. A seleção de lojas ainda está sendo preparada.",
-        );
-      else {
-        const current = data[0] as Store;
-        setStore(current);
-        const { data: programData, error: programError } = await appSupabase
-          .from("programs")
-          .select("reward_name,stamps_required,version")
-          .eq("store_id", current.id)
-          .eq("active", true)
-          .maybeSingle();
-        if (active && !programError && programData) setProgram(programData as Program);
-        if (active) setNotice("");
-      }
-      setBusy(false);
-    }
-    void load();
+    void refresh();
+  }, [refresh]);
+  useEffect(() => {
+    if (!store) return;
+    const channel = appSupabase
+      .channel(`dashboard-${store.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "stamp_requests",
+          filter: `store_id=eq.${store.id}`,
+        },
+        () => void refresh(),
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "recovery_requests",
+          filter: `store_id=eq.${store.id}`,
+        },
+        () => void refresh(),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "customers", filter: `store_id=eq.${store.id}` },
+        () => void refresh(),
+      )
+      .subscribe();
+    const timer = window.setInterval(() => void refresh(), 20000);
     return () => {
-      active = false;
+      window.clearInterval(timer);
+      void appSupabase.removeChannel(channel);
     };
-  }, [navigate]);
+  }, [store, refresh]);
 
-  async function signOut() {
-    await appSupabase.auth.signOut();
-    await navigate({ href: "/" });
+  async function respondToRequest(request: RequestRow, approve: boolean, code?: string) {
+    if (!store) return;
+    setBusyId(request.id);
+    setNotice("");
+    const result =
+      request.kind === "stamp"
+        ? await appSupabase.rpc("respond_stamp_request", {
+            p_request_id: request.id,
+            p_approve: approve,
+          })
+        : await appSupabase.rpc("staff_decide_recovery", {
+            p_request_id: request.id,
+            p_approve: approve,
+            p_verification_code: code ?? null,
+          });
+    setBusyId("");
+    if (result.error) setNotice(result.error.message);
+    else if (request.kind === "recovery" && approve && result.data === false)
+      setNotice(
+        "Número incorreto. Confira o que o cliente informou; após três tentativas o pedido é cancelado.",
+      );
+    else setNotice(approve ? "Pedido confirmado." : "Pedido recusado.");
+    await refresh();
   }
 
-  async function saveCard(event: FormEvent<HTMLFormElement>) {
+  async function searchCustomer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!store || !program) return;
-    const form = new FormData(event.currentTarget);
-    setSavingCard(true);
-    setCardMessage("");
-    const { error } = await appSupabase.rpc("update_store_card", {
-      p_store_id: store.id,
-      p_reward_name: String(form.get("reward_name") ?? "").trim(),
-      p_stamps_required: Number(form.get("stamps_required")),
-      p_brand_color: String(form.get("brand_color") ?? ""),
-    });
-    setSavingCard(false);
-    if (error) {
-      setCardMessage(`Não foi possível salvar: ${error.message}`);
+    if (!store || search.trim().length < 2) return;
+    const { data, error: searchError } = await appSupabase
+      .from("customers")
+      .select(
+        "id,full_name,cards!inner(id,card_cycles!inner(id,stamp_balance,stamps_required,completed_at,redeemed_at))",
+      )
+      .eq("store_id", store.id)
+      .ilike("full_name", `%${search.trim()}%`)
+      .limit(10);
+    if (searchError) {
+      setNotice("Não foi possível fazer a busca.");
       return;
     }
-    setStore({ ...store, brand_color: String(form.get("brand_color")) });
-    setProgram({
-      reward_name: String(form.get("reward_name")).trim(),
-      stamps_required: Number(form.get("stamps_required")),
-      version: program.version + 1,
+    setResults(
+      (data ?? []).flatMap((row) => {
+        const cards = row.cards as unknown as {
+          id: string;
+          card_cycles: {
+            stamp_balance: number;
+            stamps_required: number;
+            redeemed_at: string | null;
+          }[];
+        }[];
+        const card = cards[0];
+        const cycle = card?.card_cycles.find((entry) => !entry.redeemed_at);
+        return card && cycle
+          ? [
+              {
+                cardId: card.id,
+                customer: row.full_name,
+                balance: cycle.stamp_balance,
+                required: cycle.stamps_required,
+              },
+            ]
+          : [];
+      }),
+    );
+  }
+
+  async function giveStamp(cardId: string) {
+    if (!store) return;
+    const { error: stampError } = await appSupabase.rpc("staff_stamp", {
+      p_store_id: store.id,
+      p_card_id: cardId,
+      p_source: "search",
+      p_idempotency_key: crypto.randomUUID(),
     });
-    setEditingCard(false);
-    setCardMessage("Cartão atualizado. Os ciclos que já começaram mantêm as regras anteriores.");
+    setNotice(stampError ? stampError.message : "Carimbo registrado.");
+    await refresh();
   }
 
   return (
-    <main className="min-h-screen bg-[#f7f8fc] text-[#111a38]">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
-          <Link to="/" className="text-xl font-extrabold text-[#14255c]">
-            Carimbou<span className="text-[#ff5c26]">.</span>
-          </Link>
-          <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-slate-600 sm:inline">{email}</span>
-            <button
-              onClick={signOut}
-              className="min-h-10 rounded-lg border border-slate-300 px-4 text-sm font-semibold"
+    <PanelFrame title="Início" storeName={store?.name}>
+      <PanelState loading={loading} error={error}>
+        {!store ? (
+          <div className="mt-6 rounded-2xl bg-white p-6">
+            <p>Não há loja vinculada a esta conta.</p>
+            <Link
+              to="/criar"
+              className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-[#ff5c26] px-5 font-bold text-white"
             >
-              Sair
-            </button>
+              Criar loja
+            </Link>
           </div>
-        </div>
-      </header>
-      <div className="mx-auto max-w-6xl px-5 py-8">
-        <p className="text-sm font-semibold text-slate-500">PAINEL DA LOJA</p>
-        <h1 className="mt-2 text-3xl font-bold text-[#14255c]">{store?.name ?? "Bem-vindo"}</h1>
-        {notice && (
-          <div
-            role="status"
-            className="mt-6 rounded-2xl border border-[#d6dcf0] bg-white p-5 text-slate-700"
-          >
-            {notice}
-            {!busy && !store && (
-              <div className="mt-4">
-                <Link
-                  to="/criar"
-                  className="inline-flex min-h-11 items-center rounded-xl bg-[#ff5c26] px-5 font-bold text-white"
-                >
-                  Criar meu cartão
-                </Link>
-              </div>
-            )}
-          </div>
-        )}
-        {store && (
+        ) : (
           <>
-            <section className="mt-6 grid gap-4 md:grid-cols-[1.2fr_.8fr]">
-              <div
-                className="rounded-3xl p-6 text-white"
-                style={{ backgroundColor: store.brand_color }}
-              >
-                <p className="text-sm font-semibold text-white/75">SEU PROGRAMA</p>
-                <h2 className="mt-2 text-2xl font-bold">
-                  {program?.reward_name ?? "Prêmio não configurado"}
-                </h2>
-                <p className="mt-2">
-                  {program
-                    ? `${program.stamps_required} carimbos para completar`
-                    : "Confira a configuração do programa."}
-                </p>
-                {!editingCard && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingCard(true);
-                      setCardMessage("");
-                    }}
-                    className="mt-5 min-h-11 rounded-xl bg-white px-4 font-bold text-[#14255c]"
-                  >
-                    Personalizar cartão
-                  </button>
-                )}
-              </div>
-              <div className="rounded-3xl border border-slate-200 bg-white p-6">
-                <p className="text-sm font-semibold text-slate-500">QR DO BALCÃO</p>
-                <h2 className="mt-2 text-xl font-bold text-[#14255c]">Convide clientes</h2>
-                <p className="mt-2 break-all text-sm text-slate-600">
-                  {typeof window !== "undefined"
-                    ? `${window.location.origin}/c/${store.slug}`
-                    : `/c/${store.slug}`}
-                </p>
-                <p className="mt-4 rounded-xl bg-[#fff0ea] p-3 text-sm leading-6 text-[#7f2a0d]">
-                  A impressão do QR fica indisponível até o gerador ser instalado e validado. Copie
-                  o endereço acima para compartilhar por enquanto.
-                </p>
-              </div>
+            <section className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ["Clientes", metrics.customers],
+                ["Carimbos nas últimas 24h", metrics.today],
+                ["Sumidos", metrics.dormant],
+                ["Prêmios entregues", metrics.rewards],
+              ].map(([label, value]) => (
+                <article key={label} className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <p className="text-sm font-semibold text-slate-600">{label}</p>
+                  <p className="mt-2 text-3xl font-extrabold text-[#14255c]">{value}</p>
+                </article>
+              ))}
             </section>
-            {editingCard && program && (
-              <form
-                onSubmit={saveCard}
-                className="mt-5 rounded-3xl border border-slate-200 bg-white p-6"
-              >
-                <h2 className="text-xl font-bold text-[#14255c]">Personalizar cartão</h2>
-                <label className="mt-5 block text-sm font-semibold">
-                  Nome do prêmio
-                  <input
-                    required
-                    minLength={2}
-                    maxLength={120}
-                    name="reward_name"
-                    defaultValue={program.reward_name}
-                    className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4"
-                  />
-                </label>
-                <label className="mt-4 block text-sm font-semibold">
-                  Carimbos necessários
-                  <select
-                    name="stamps_required"
-                    defaultValue={program.stamps_required}
-                    className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4"
-                  >
-                    {[5, 8, 10].map((count) => (
-                      <option key={count} value={count}>
-                        {count} carimbos
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="mt-4 block text-sm font-semibold">
-                  Cor
-                  <input
-                    name="brand_color"
-                    type="color"
-                    defaultValue={store.brand_color}
-                    className="mt-2 block size-12 rounded-lg border border-slate-300"
-                  />
-                </label>
-                <p className="mt-4 text-sm text-slate-600">
-                  As mudanças valem para o próximo ciclo dos cartões em andamento.
-                </p>
-                <div className="mt-5 flex gap-3">
+            <section className="mt-6 grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-xl font-bold text-[#14255c]">Pedidos esperando</h2>
                   <button
-                    disabled={savingCard}
-                    className="min-h-11 rounded-xl bg-[#14255c] px-5 font-bold text-white"
+                    onClick={() => void refresh()}
+                    className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-semibold"
                   >
-                    {savingCard ? "Salvando…" : "Salvar cartão"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingCard(false)}
-                    className="min-h-11 rounded-xl border border-slate-300 px-5 font-bold text-[#14255c]"
-                  >
-                    Cancelar
+                    Atualizar
                   </button>
                 </div>
-              </form>
-            )}
-            {cardMessage && (
-              <p
-                role="status"
-                className="mt-3 rounded-xl bg-[#eef1fb] p-3 text-sm leading-6 text-[#14255c]"
-              >
-                {cardMessage}
-              </p>
-            )}
-            <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-6">
-              <h2 className="text-xl font-bold text-[#14255c]">Primeiros passos</h2>
-              <ol className="mt-4 space-y-3 text-slate-700">
-                <li>1. Compartilhe o endereço da sua loja com clientes.</li>
-                <li>2. Cadastre um cliente pelo fluxo de entrada do cartão.</li>
-                <li>3. Registre o primeiro carimbo no painel.</li>
-              </ol>
-              <p className="mt-5 text-sm text-slate-500">
-                Números de clientes e visitas aparecerão quando houver dados reais da loja.
-              </p>
+                {requests.length === 0 ? (
+                  <p className="mt-4 text-slate-600">Nenhum pedido pendente agora.</p>
+                ) : (
+                  <ul className="mt-4 space-y-3">
+                    {requests.map((request) => (
+                      <li key={request.id} className="rounded-xl bg-slate-50 p-4">
+                        <p className="font-semibold">
+                          {request.kind === "stamp"
+                            ? `${request.name} pediu um carimbo`
+                            : `${request.name} quer abrir o cartão em outro celular`}
+                        </p>
+                        <p className="mt-1 text-sm text-slate-600">
+                          {new Date(request.created_at).toLocaleTimeString("pt-BR", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {request.kind === "recovery" ? (
+                            recoveryChoices(request.code ?? "").map((choice) => (
+                              <button
+                                key={choice}
+                                disabled={busyId === request.id}
+                                onClick={() => void respondToRequest(request, true, choice)}
+                                className="min-h-11 rounded-lg bg-[#14255c] px-4 font-bold text-white"
+                              >
+                                {choice}
+                              </button>
+                            ))
+                          ) : (
+                            <button
+                              disabled={busyId === request.id}
+                              onClick={() => void respondToRequest(request, true)}
+                              className="min-h-11 rounded-lg bg-[#14255c] px-4 font-bold text-white"
+                            >
+                              Aprovar
+                            </button>
+                          )}
+                          <button
+                            disabled={busyId === request.id}
+                            onClick={() => void respondToRequest(request, false)}
+                            className="min-h-11 rounded-lg border border-slate-300 px-4 font-bold text-slate-700"
+                          >
+                            Recusar
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <h2 className="text-xl font-bold text-[#14255c]">Carimbar pela busca</h2>
+                <form onSubmit={searchCustomer} className="mt-4 flex gap-2">
+                  <input
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    minLength={2}
+                    placeholder="Nome do cliente"
+                    className="min-h-12 min-w-0 flex-1 rounded-xl border border-slate-300 px-4"
+                  />
+                  <button className="min-h-12 rounded-xl bg-[#ff5c26] px-4 font-bold text-white">
+                    Buscar
+                  </button>
+                </form>
+                <ul className="mt-3 space-y-2">
+                  {results.map((result) => (
+                    <li
+                      key={result.cardId}
+                      className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3"
+                    >
+                      <div>
+                        <p className="font-semibold">{result.customer}</p>
+                        <p className="text-sm text-slate-600">
+                          {result.balance}/{result.required} carimbos
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => void giveStamp(result.cardId)}
+                        className="min-h-11 rounded-lg bg-[#14255c] px-3 text-sm font-bold text-white"
+                      >
+                        Dar 1
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </section>
-            <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-6">
-              <h2 className="font-bold text-[#14255c]">Configurações atuais</h2>
-              <p className="mt-2 text-sm text-slate-600">
-                Máximo de {store.max_stamps_per_day} carimbo(s) por dia · intervalo de{" "}
-                {store.stamp_interval_minutes} minutos · cliente inativo após {store.inactive_days}{" "}
-                dias
+            {notice && (
+              <p role="status" className="mt-4 rounded-xl bg-[#eef1fb] p-4 text-sm text-[#14255c]">
+                {notice}
               </p>
+            )}
+            <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-bold text-[#14255c]">QR do balcão</h2>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Clientes entram pelo endereço público da loja. O código ainda pode ser
+                    compartilhado; cartaz para impressão está pendente.
+                  </p>
+                </div>
+                <a
+                  href={`/c/${store.slug}`}
+                  className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 px-4 font-semibold text-[#14255c]"
+                >
+                  Abrir cartão público
+                </a>
+              </div>
             </section>
+            {role === "staff" && (
+              <p className="mt-4 text-sm text-slate-500">
+                Acesso de atendente. Ações exclusivas do dono ficam bloqueadas também no banco.
+              </p>
+            )}
           </>
         )}
-      </div>
-    </main>
+      </PanelState>
+    </PanelFrame>
   );
 }
