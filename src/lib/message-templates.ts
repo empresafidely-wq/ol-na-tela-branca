@@ -21,6 +21,14 @@ export type MessageSendRecord = {
   sentAt: string;
 };
 
+export type RecoveryPlan =
+  | { status: "none" | "priority" | "complete" }
+  | {
+      status: "waiting" | "ready";
+      templateId: "miss-you" | "miss-you-60" | "miss-you-90";
+      eligibleAt: string;
+    };
+
 export function wasMessageSentForTrigger(
   customerId: string,
   templateKey: string,
@@ -36,6 +44,69 @@ export function wasMessageSentForTrigger(
       message.templateKey === templateKey &&
       Date.parse(message.sentAt) >= triggerTimestamp,
   );
+}
+
+export function recoveryPlanFor(
+  customer: MessageCustomerState & { id: string; cycleStartedAt?: string | null },
+  sentMessages: readonly MessageSendRecord[],
+  now = Date.now(),
+): RecoveryPlan {
+  const priorityTemplateId = customer.rewardReady
+    ? "reward-ready"
+    : customer.stampsRequired > 0 && customer.stampsRequired - customer.stampBalance === 1
+      ? "one-left"
+      : null;
+  if (
+    priorityTemplateId &&
+    !wasMessageSentForTrigger(
+      customer.id,
+      priorityTemplateId,
+      customer.cycleStartedAt,
+      sentMessages,
+    )
+  ) {
+    return { status: "priority" };
+  }
+
+  if (!customer.lastStampAt) return { status: "none" };
+  const lastStampTimestamp = Date.parse(customer.lastStampAt);
+  if (!Number.isFinite(lastStampTimestamp)) return { status: "none" };
+
+  const inactivityMessages = sentMessages.filter(
+    (message) =>
+      message.customerId === customer.id &&
+      !message.templateKey.startsWith("promotion:") &&
+      Number.isFinite(Date.parse(message.sentAt)) &&
+      Date.parse(message.sentAt) >= lastStampTimestamp,
+  );
+  const recoveryStages = ["miss-you", "miss-you-60", "miss-you-90"] as const;
+  const sentStages = inactivityMessages
+    .map((message) =>
+      recoveryStages.indexOf(message.templateKey as (typeof recoveryStages)[number]),
+    )
+    .filter((stage) => stage >= 0);
+  const highestSentStage = sentStages.length > 0 ? Math.max(...sentStages) + 1 : 0;
+  if (highestSentStage === 3) return { status: "complete" };
+
+  const inactiveDays = daysSince(customer.lastStampAt, now) ?? 0;
+  const currentAgeStage = inactiveDays >= 90 ? 3 : inactiveDays >= 60 ? 2 : 1;
+  const nextStage = Math.max(currentAgeStage, highestSentStage + 1);
+  const templateId = recoveryStages[nextStage - 1];
+  if (!templateId) return { status: "complete" };
+
+  const day = 86_400_000;
+  const inactivityThreshold = lastStampTimestamp + nextStage * 30 * day;
+  const mostRecentServiceMessage = inactivityMessages.reduce(
+    (latest, message) => Math.max(latest, Date.parse(message.sentAt)),
+    Number.NEGATIVE_INFINITY,
+  );
+  const minimumGap = Number.isFinite(mostRecentServiceMessage)
+    ? mostRecentServiceMessage + 30 * day
+    : Number.NEGATIVE_INFINITY;
+  const eligibleAt = new Date(Math.max(inactivityThreshold, minimumGap)).toISOString();
+  return Date.parse(eligibleAt) <= now
+    ? { status: "ready", templateId, eligibleAt }
+    : { status: "waiting", templateId, eligibleAt };
 }
 
 export const PRESET_TEMPLATES: MessageTemplate[] = [

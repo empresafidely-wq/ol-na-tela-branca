@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   daysSince,
   recommendationFor,
+  recoveryPlanFor,
   renderMessage,
   wasMessageSentForTrigger,
 } from "@/lib/message-templates";
@@ -97,5 +98,77 @@ describe("message recommendations", () => {
     expect(
       wasMessageSentForTrigger("customer-1", "miss-you", "2026-12-10T12:00:00.000Z", sentMessages),
     ).toBe(false);
+  });
+
+  it("waits 30 days between recovery messages even when an age band changes sooner", () => {
+    const plan = recoveryPlanFor(
+      {
+        id: "customer-1",
+        stampBalance: 2,
+        stampsRequired: 5,
+        rewardReady: false,
+        lastStampAt: "2026-10-31T12:00:00.000Z",
+      },
+      [
+        {
+          customerId: "customer-1",
+          templateKey: "miss-you",
+          sentAt: "2026-12-28T12:00:00.000Z",
+        },
+      ],
+      now,
+    );
+    expect(plan).toEqual({
+      status: "waiting",
+      templateId: "miss-you-60",
+      eligibleAt: "2027-01-27T12:00:00.000Z",
+    });
+  });
+
+  it("starts a fresh inactivity episode after a new stamp", () => {
+    const plan = recoveryPlanFor(
+      {
+        id: "customer-1",
+        stampBalance: 3,
+        stampsRequired: 5,
+        rewardReady: false,
+        lastStampAt: "2026-12-29T12:00:00.000Z",
+      },
+      [
+        {
+          customerId: "customer-1",
+          templateKey: "miss-you",
+          sentAt: "2026-12-28T12:00:00.000Z",
+        },
+      ],
+      now,
+    );
+    expect(plan).toEqual({
+      status: "waiting",
+      templateId: "miss-you",
+      eligibleAt: "2027-01-28T12:00:00.000Z",
+    });
+  });
+
+  it("stops automatic recovery after the 90-day message in the same absence", () => {
+    expect(
+      recoveryPlanFor(
+        {
+          id: "customer-1",
+          stampBalance: 2,
+          stampsRequired: 5,
+          rewardReady: false,
+          lastStampAt: "2026-09-01T12:00:00.000Z",
+        },
+        [
+          {
+            customerId: "customer-1",
+            templateKey: "miss-you-90",
+            sentAt: "2026-12-01T12:00:00.000Z",
+          },
+        ],
+        now,
+      ),
+    ).toEqual({ status: "complete" });
   });
 });

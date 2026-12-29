@@ -6,11 +6,13 @@ import {
   daysSince,
   PRESET_TEMPLATES,
   recommendationFor,
+  recoveryPlanFor,
   renderMessage,
   wasMessageSentForTrigger,
   type MessageSendRecord,
   type MessageCategory,
   type MessageCustomerState,
+  type RecoveryPlan,
   type MessageTemplate,
 } from "@/lib/message-templates";
 import { appSupabase } from "@/lib/supabase-app";
@@ -33,7 +35,7 @@ type SentMessageLog = {
   whatsapp_opened_at: string;
   sent_at: string;
 };
-type MessageView = "queue" | "sent";
+type MessageView = "queue" | "waiting" | "sent";
 type Segment =
   | "all"
   | "check-in"
@@ -525,9 +527,18 @@ function MessageEditorPage() {
   const segmentCustomers = (target: Segment) =>
     visibleRows.filter((customer) => {
       if (target === "all") return true;
-      if (target === "miss-you-30") return recommendationFor(customer) === "miss-you";
-      if (target === "miss-you-60") return recommendationFor(customer) === "miss-you-60";
-      if (target === "miss-you-90") return recommendationFor(customer) === "miss-you-90";
+      if (target === "miss-you-30") {
+        const plan = recoveryPlanFor(customer, sentSignals);
+        return plan.status === "ready" && plan.templateId === "miss-you";
+      }
+      if (target === "miss-you-60") {
+        const plan = recoveryPlanFor(customer, sentSignals);
+        return plan.status === "ready" && plan.templateId === "miss-you-60";
+      }
+      if (target === "miss-you-90") {
+        const plan = recoveryPlanFor(customer, sentSignals);
+        return plan.status === "ready" && plan.templateId === "miss-you-90";
+      }
       return recommendationFor(customer) === target;
     });
   const audienceSegment =
@@ -536,9 +547,15 @@ function MessageEditorPage() {
       : (SEGMENT_BY_TEMPLATE[chosenTemplate?.id ?? ""] ?? segment);
   const audience = segmentCustomers(audienceSegment).filter((customer) => {
     if (chosenTemplate?.category === "promotion" && !customer.acceptedPromotions) return false;
-    return !hasSentForCurrentTrigger(customer, templateForSegment(customer, audienceSegment));
+    return isTemplateEligible(customer, templateForSegment(customer, audienceSegment));
   });
   const visibleSentLogs = demoMode ? [] : sentLogs;
+  const waitingEntries: { customer: MessageCustomer; plan: RecoveryPlan }[] = [];
+  for (const customer of visibleRows) {
+    const plan = recoveryPlanFor(customer, sentSignals);
+    if (plan.status === "waiting" || plan.status === "complete")
+      waitingEntries.push({ customer, plan });
+  }
 
   function templateFor(customer: MessageCustomer) {
     return templateForSegment(customer, segment);
@@ -551,6 +568,21 @@ function MessageEditorPage() {
   ) {
     if (applySelectedTemplate && selectedTemplateId !== "recommended" && chosenTemplate)
       return chosenTemplate;
+    if (target === "all") {
+      const recommended = recommendationFor(customer);
+      if (recommended === "one-left" || recommended === "reward-ready") {
+        const priorityTemplate = templates.find((template) => template.id === recommended)!;
+        if (!hasSentForCurrentTrigger(customer, priorityTemplate)) return priorityTemplate;
+        const recoveryPlan = recoveryPlanFor(customer, sentSignals);
+        if (recoveryPlan.status === "ready")
+          return templates.find((template) => template.id === recoveryPlan.templateId)!;
+        return priorityTemplate;
+      }
+      const recoveryPlan = recoveryPlanFor(customer, sentSignals);
+      if (recommended.startsWith("miss-you") && recoveryPlan.status === "ready")
+        return templates.find((template) => template.id === recoveryPlan.templateId)!;
+      return templates.find((template) => template.id === recommended) ?? PRESET_TEMPLATES[0]!;
+    }
     const segmentTemplateId = SEGMENTS.find((item) => item.id === target)?.templateId;
     if (segmentTemplateId)
       return (
@@ -564,8 +596,16 @@ function MessageEditorPage() {
     return segmentCustomers(target).filter((customer) => {
       const template = templateForSegment(customer, target, false);
       if (template.category === "promotion" && !customer.acceptedPromotions) return false;
-      return !hasSentForCurrentTrigger(customer, template);
+      return isTemplateEligible(customer, template);
     });
+  }
+
+  function isTemplateEligible(customer: MessageCustomer, template: MessageTemplate) {
+    if (template.id.startsWith("miss-you")) {
+      const plan = recoveryPlanFor(customer, sentSignals);
+      return plan.status === "ready" && plan.templateId === template.id;
+    }
+    return !hasSentForCurrentTrigger(customer, template);
   }
 
   function messageFor(template: MessageTemplate, customer: MessageCustomer) {
@@ -923,6 +963,19 @@ function MessageEditorPage() {
               >
                 Enviadas <span className="ml-1">{visibleSentLogs.length}</span>
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={messageView === "waiting"}
+                onClick={() => setMessageView("waiting")}
+                className={`min-h-11 rounded-t-xl px-4 font-semibold ${
+                  messageView === "waiting"
+                    ? "border-b-2 border-[#14255c] text-[#14255c]"
+                    : "text-slate-600"
+                }`}
+              >
+                Aguardando <span className="ml-1">{waitingEntries.length}</span>
+              </button>
             </div>
 
             {messageView === "queue" && (
@@ -986,7 +1039,79 @@ function MessageEditorPage() {
                 {loadError}
               </p>
             )}
-            {messageView === "sent" ? (
+            {messageView === "waiting" ? (
+              <section className="mt-4" aria-labelledby="waiting-messages-title">
+                <h2 id="waiting-messages-title" className="text-lg font-bold text-[#14255c]">
+                  Próximas mensagens previstas
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  A data é calculada pelo último carimbo e respeita pelo menos 30 dias entre
+                  contatos de recuperação.
+                </p>
+                {loadingRows ? (
+                  <p className="mt-4 rounded-xl bg-white p-5 text-slate-600">
+                    Calculando próximas datas…
+                  </p>
+                ) : waitingEntries.length > 0 ? (
+                  <ul className="mt-3 grid gap-3">
+                    {waitingEntries.map(({ customer, plan }) => {
+                      const template =
+                        plan.status === "waiting"
+                          ? templates.find((item) => item.id === plan.templateId)
+                          : null;
+                      const daysUntil =
+                        plan.status === "waiting"
+                          ? Math.max(
+                              0,
+                              Math.ceil((Date.parse(plan.eligibleAt) - Date.now()) / 86_400_000),
+                            )
+                          : null;
+                      return (
+                        <li
+                          key={customer.id}
+                          className="rounded-2xl border border-slate-200 bg-white p-4"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <p className="font-bold text-[#14255c]">{customer.fullName}</p>
+                              <p className="text-sm text-slate-600">
+                                {customer.isDemo ? "Perfil de demonstração" : customer.phone}
+                              </p>
+                              <p className="mt-2 text-sm text-slate-700">
+                                {plan.status === "waiting"
+                                  ? `${template?.name ?? "Mensagem de retorno"} · prevista para ${new Date(plan.eligibleAt).toLocaleDateString("pt-BR")}`
+                                  : "Sem novos lembretes nesta ausência. Uma nova visita inicia outra contagem."}
+                              </p>
+                              {plan.status === "waiting" && (
+                                <p className="mt-1 text-xs text-slate-500">
+                                  {daysUntil === 0
+                                    ? "A próxima mensagem pode entrar na fila hoje."
+                                    : `Faltam aproximadamente ${daysUntil} dia(s). Um novo carimbo reinicia a contagem.`}
+                                </p>
+                              )}
+                            </div>
+                            {plan.status === "complete" ? (
+                              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                                Aguardando nova visita
+                              </span>
+                            ) : (
+                              <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
+                                Em espera
+                              </span>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="mt-4 rounded-2xl bg-white p-5 text-slate-600">
+                    Não há mensagens futuras previstas. Os próximos carimbos e mudanças no cartão
+                    atualizarão a fila.
+                  </p>
+                )}
+              </section>
+            ) : messageView === "sent" ? (
               <section className="mt-4" aria-labelledby="sent-messages-title">
                 <h2 id="sent-messages-title" className="text-lg font-bold text-[#14255c]">
                   Mensagens enviadas
@@ -1102,7 +1227,9 @@ function MessageEditorPage() {
                   <p className="mt-5 rounded-2xl bg-white p-5 text-slate-600">
                     {chosenTemplate?.category === "promotion"
                       ? "Nenhum cliente autorizou receber ofertas pelo WhatsApp."
-                      : "Não há clientes nesta situação ainda."}
+                      : waitingEntries.length > 0
+                        ? `Nenhuma mensagem para enviar agora. ${waitingEntries.length} cliente(s) aguardam a próxima data; veja a aba Aguardando.`
+                        : "Fila em dia. Um novo carimbo ou uma futura faixa de retorno pode criar outra sugestão."}
                   </p>
                 )}
               </>
