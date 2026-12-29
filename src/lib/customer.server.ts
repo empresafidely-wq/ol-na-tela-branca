@@ -131,8 +131,10 @@ export const registerCustomer = createServerFn({ method: "POST" })
     const client = await serviceClient();
     if (!client) return { configured: false as const, status: "disabled" as const };
     const phone = normalizePhone(data.phone);
-    await consumeLimit(client, "customer-ip", phone, 8, 3600);
-    await consumeLimit(client, "customer-phone", phone, 3, 3600);
+    // Leave room for normal retries (including mobile keyboard corrections) without
+    // allowing unlimited automated signups from one device or phone number.
+    await consumeLimit(client, "customer-ip", phone, 60, 3600);
+    await consumeLimit(client, "customer-phone", phone, 15, 3600);
     const token = randomToken();
     const { data: result, error } = await client.rpc("customer_register", {
       p_store_slug: data.slug,
