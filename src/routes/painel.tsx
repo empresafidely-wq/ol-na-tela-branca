@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { QRCodeSVG } from "qrcode.react";
 import { appSupabase } from "@/lib/supabase-app";
 import { PanelFrame, PanelState } from "@/components/panel-nav";
 import { useStoreAccess } from "@/hooks/use-store-access";
@@ -35,6 +36,8 @@ function DashboardPage() {
   const [shareUrl, setShareUrl] = useState("");
   const [sharePhone, setSharePhone] = useState("");
   const [shareName, setShareName] = useState("");
+  const [createdCustomerId, setCreatedCustomerId] = useState("");
+  const [publicCardUrl, setPublicCardUrl] = useState("");
   const [creatingCard, setCreatingCard] = useState(false);
   const [results, setResults] = useState<
     { cardId: string; customer: string; balance: number; required: number }[]
@@ -115,6 +118,13 @@ function DashboardPage() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  useEffect(() => {
+    if (!store) {
+      setPublicCardUrl("");
+      return;
+    }
+    setPublicCardUrl(`${window.location.origin}/c/${store.slug}`);
+  }, [store]);
   useEffect(() => {
     if (!store) return;
     const channel = appSupabase
@@ -230,50 +240,76 @@ function DashboardPage() {
     await refresh();
   }
 
+  async function generateCustomerAccessLink(customerId: string) {
+    setCreatingCard(true);
+    setNotice("");
+    try {
+      const { data: token, error: linkError } = await appSupabase.rpc(
+        "staff_create_personal_link",
+        { p_customer_id: customerId },
+      );
+      if (linkError || !token) {
+        setNotice(
+          `O cartão já está salvo em Clientes. Não consegui gerar o link: ${linkError?.message ?? "tente novamente"}`,
+        );
+        return;
+      }
+      setCreatedCustomerId("");
+      setShareUrl(`${window.location.origin}/acesso/${token}`);
+      setNotice("Cartão pronto. Envie o link ao cliente pelo WhatsApp.");
+    } catch (error) {
+      setNotice(
+        `O cartão já está salvo em Clientes. Não consegui gerar o link: ${error instanceof Error ? error.message : "tente novamente"}`,
+      );
+    } finally {
+      setCreatingCard(false);
+    }
+  }
+
   async function createCustomerCard(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!store || role !== "owner" || !privacyAccepted) return;
     setCreatingCard(true);
     setNotice("");
     setShareUrl("");
+    setCreatedCustomerId("");
     setShareName(newCustomerName.trim());
     const digits = newCustomerPhone.replace(/\D/g, "");
     const phoneE164 = newCustomerPhone.trim().startsWith("+")
       ? `+${digits}`
       : `+${digits.startsWith("55") ? digits : `55${digits}`}`;
-    const { data: customerId, error: createError } = await appSupabase.rpc(
-      "staff_create_customer",
-      {
-        p_store_id: store.id,
-        p_full_name: newCustomerName.trim(),
-        p_phone_e164: phoneE164,
-        p_privacy_version: "2026-12-29",
-        p_promotions_opt_in: false,
-      },
-    );
-    if (createError || !customerId) {
-      setCreatingCard(false);
-      setNotice(createError?.message ?? "Não foi possível criar o cartão.");
-      return;
-    }
-    const { data: token, error: linkError } = await appSupabase.rpc("staff_create_personal_link", {
-      p_customer_id: customerId,
-    });
-    setCreatingCard(false);
-    setNewCustomerName("");
-    setNewCustomerPhone("");
-    setPrivacyAccepted(false);
-    setShowCreateCard(false);
-    if (linkError || !token) {
-      setNotice(
-        `Cartão criado, mas não foi possível gerar o acesso: ${linkError?.message ?? "tente novamente"}`,
+    try {
+      const { data: customerId, error: createError } = await appSupabase.rpc(
+        "staff_create_customer",
+        {
+          p_store_id: store.id,
+          p_full_name: newCustomerName.trim(),
+          p_phone_e164: phoneE164,
+          p_privacy_version: "2026-12-29",
+          p_promotions_opt_in: false,
+        },
       );
-    } else {
-      setShareUrl(`${window.location.origin}/acesso/${token}`);
+      if (createError || !customerId) {
+        setNotice(createError?.message ?? "Não foi possível criar o cartão. Tente novamente.");
+        return;
+      }
+      setCreatedCustomerId(customerId);
       setSharePhone(phoneE164);
-      setNotice("Cartão criado. Abra o WhatsApp para entregar o acesso ao cliente.");
+      setNewCustomerName("");
+      setNewCustomerPhone("");
+      setPrivacyAccepted(false);
+      setShowCreateCard(false);
+      await refresh();
+      await generateCustomerAccessLink(customerId);
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível criar o cartão. Tente novamente.",
+      );
+    } finally {
+      setCreatingCard(false);
     }
-    await refresh();
   }
 
   function openCustomerWhatsApp() {
@@ -393,6 +429,21 @@ function DashboardPage() {
                     Abrir WhatsApp para entregar o acesso
                   </button>
                 )}
+                {createdCustomerId && (
+                  <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
+                    <span>O cartão está salvo, mas o link não ficou pronto.</span>
+                    <button
+                      disabled={creatingCard}
+                      onClick={() => void generateCustomerAccessLink(createdCustomerId)}
+                      className="min-h-10 rounded-lg bg-[#14255c] px-4 font-semibold text-white disabled:opacity-60"
+                    >
+                      {creatingCard ? "Gerando…" : "Gerar link novamente"}
+                    </button>
+                    <Link to="/clientes" className="font-semibold underline underline-offset-2">
+                      Encontrar em Clientes
+                    </Link>
+                  </div>
+                )}
               </section>
             )}
             <section className="mt-6 grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
@@ -504,17 +555,55 @@ function DashboardPage() {
                 <div>
                   <h2 className="text-xl font-bold text-[#14255c]">QR do balcão</h2>
                   <p className="mt-1 text-sm text-slate-600">
-                    Clientes entram pelo endereço público da loja. O código ainda pode ser
-                    compartilhado; cartaz para impressão está pendente.
+                    Clientes apontam a câmera para abrir o cadastro do cartão desta loja.
                   </p>
                 </div>
                 <a
-                  href={`/c/${store.slug}`}
+                  href={publicCardUrl || `/c/${store.slug}`}
+                  target="_blank"
+                  rel="noreferrer"
                   className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 px-4 font-semibold text-[#14255c]"
                 >
-                  Abrir cartão público
+                  Abrir cadastro público
                 </a>
               </div>
+              <div className="mt-5 grid gap-5 rounded-2xl bg-[#f8f7fb] p-4 sm:grid-cols-[auto_1fr] sm:items-center sm:p-5">
+                <div
+                  id="store-qr-print"
+                  className="mx-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"
+                >
+                  {publicCardUrl ? (
+                    <QRCodeSVG
+                      value={publicCardUrl}
+                      size={192}
+                      level="H"
+                      includeMargin
+                      title={`QR para cadastro na loja ${store.name}`}
+                      fgColor="#14255c"
+                      bgColor="#ffffff"
+                    />
+                  ) : (
+                    <div className="grid size-48 place-items-center text-sm text-slate-500">
+                      Preparando o QR…
+                    </div>
+                  )}
+                </div>
+                <div className="text-center sm:text-left">
+                  <h3 className="font-bold text-[#14255c]">Pronto para usar</h3>
+                  <p className="mt-1 text-sm leading-6 text-slate-600">
+                    Imprima e deixe no balcão. O QR leva direto ao cadastro, sem o cliente precisar
+                    digitar o endereço.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="mt-3 min-h-10 rounded-lg bg-[#14255c] px-4 text-sm font-semibold text-white"
+                  >
+                    Imprimir QR
+                  </button>
+                </div>
+              </div>
+              <style>{`@media print { body * { visibility: hidden !important; } #store-qr-print, #store-qr-print * { visibility: visible !important; } #store-qr-print { position: fixed; inset: 0; display: grid; place-items: center; width: 100vw; height: 100vh; border: 0 !important; box-shadow: none !important; } }`}</style>
             </section>
             {role === "staff" && (
               <p className="mt-4 text-sm text-slate-500">

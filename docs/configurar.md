@@ -16,9 +16,9 @@ Para habilitar cadastro do cliente, cookie de sessão, pedido de carimbo pelo ca
 
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEY`
-- `CARIMBOU_SUPABASE_SECRET_KEY` (Lovable rejeita nomes que começam com `SUPABASE_`)
+- `CARIMBOU_SUPABASE_SECRET_KEY` (nome recomendado; `KEYSUP` também é aceito para preservar o nome já criado na Lovable)
 
-Nunca use `VITE_` em uma chave privada, nem coloque a chave de serviço no navegador ou no Git. Sem ela, as ações de cliente permanecem desativadas com aviso.
+Nunca use `VITE_` em uma chave privada, nem coloque a chave de serviço no navegador ou no Git. Use como valor a chave secreta/service role do projeto conectado. Sem ela, as ações de cliente permanecem desativadas com aviso.
 
 ## Stripe
 
@@ -38,6 +38,6 @@ Armazene ambos como segredos do servidor, configure uma URL de webhook de teste 
 
 ## Limitações para revisar
 
-- QR para imprimir e câmera ainda faltam.
+- A câmera da equipe ainda não lê QR; o painel já mostra e imprime o QR público da loja.
 - `/privacidade` e `/termos` são rascunhos e precisam da revisão da loja e de orientação jurídica.
 - Ainda não houve teste de backup, recuperação de dados ou aparelhos físicos.

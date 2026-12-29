@@ -41,7 +41,6 @@ function CustomerEntryPage() {
   const [phone, setPhone] = useState("");
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [promotionsAccepted, setPromotionsAccepted] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [code, setCode] = useState("");
@@ -52,10 +51,6 @@ function CustomerEntryPage() {
 
   async function createCard(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!confirming) {
-      setConfirming(true);
-      return;
-    }
     if (!privacyAccepted) return;
     setBusy(true);
     setNotice("");
@@ -205,27 +200,13 @@ function CustomerEntryPage() {
                   />
                   <span>Quero receber ofertas da loja pelo WhatsApp (opcional).</span>
                 </label>
-                {confirming && (
-                  <p className="rounded-xl bg-slate-50 p-3 text-sm font-semibold">
-                    Seu WhatsApp é {phone}?
-                  </p>
-                )}
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid gap-2">
                   <button
                     disabled={busy || !privacyAccepted}
                     className="min-h-12 rounded-xl bg-[#14255c] px-5 font-bold text-white disabled:opacity-50"
                   >
-                    {busy ? "Criando…" : confirming ? "Sim, criar" : "Continuar"}
+                    {busy ? "Criando seu cartão…" : "Criar meu cartão"}
                   </button>
-                  {confirming && (
-                    <button
-                      type="button"
-                      onClick={() => setConfirming(false)}
-                      className="min-h-12 rounded-xl border border-slate-300 px-5 font-bold text-[#14255c]"
-                    >
-                      Corrigir
-                    </button>
-                  )}
                 </div>
                 <button
                   type="button"

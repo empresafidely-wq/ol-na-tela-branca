@@ -10,9 +10,9 @@
 ## O que ainda depende de configuração ou implementação
 
 - A migration `20261229000300_access_and_operations.sql` está no repositório, mas ainda precisa ser aplicada e validada no projeto Supabase conectado.
-- `CARIMBOU_SUPABASE_SECRET_KEY` ainda precisa ser configurada na Lovable. Cadastro de cliente, recuperação e convite por e-mail ficam indisponíveis até existir somente como segredo no servidor; a interface informa isso.
+- O cadastro público, a recuperação e o convite precisam da chave privada no servidor Lovable. O código aceita `CARIMBOU_SUPABASE_SECRET_KEY` e também o nome `KEYSUP` já usado na configuração do projeto; nunca usar `VITE_`.
 - Stripe Checkout e webhook verificado não estão implementados. Somente o teste grátis está disponível e a tela informa que cobrança está desativada.
-- QR em arquivo para impressão e leitura do QR pela câmera ainda faltam; o endereço do QR e a busca manual estão disponíveis.
+- O painel mostra e imprime o QR público da loja. Leitura do QR pela câmera da equipe ainda falta; busca manual está disponível.
 - Privacidade e termos são rascunhos operacionais que precisam de revisão antes da publicação.
 - Não foi possível validar iPhone, Android ou navegador interno do Instagram nesta sessão.
 

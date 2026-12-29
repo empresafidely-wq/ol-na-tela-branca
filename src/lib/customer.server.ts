@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { customerServerConfigured, customerServiceKey } from "@/lib/customer-config";
 
 type JsonObject = Record<string, unknown>;
 
@@ -20,11 +21,7 @@ const recoverySchema = z.object({
 const accessTokenSchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/i) });
 
 function configured() {
-  const serverKey =
-    process.env["CARIMBOU_SUPABASE_SECRET_KEY"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"];
-  return Boolean(
-    process.env["SUPABASE_URL"] && process.env["SUPABASE_PUBLISHABLE_KEY"] && serverKey,
-  );
+  return customerServerConfigured();
 }
 
 function bytesHex(bytes: Uint8Array) {
@@ -74,8 +71,7 @@ function setCustomerCookie(slug: string, token: string) {
 async function serviceClient(): Promise<SupabaseClient | null> {
   if (!configured()) return null;
   const url = process.env["SUPABASE_URL"];
-  const serverKey =
-    process.env["CARIMBOU_SUPABASE_SECRET_KEY"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  const serverKey = customerServiceKey();
   if (!url || !serverKey) return null;
   const { createClient } = await import("@supabase/supabase-js");
   return createClient(url, serverKey, {
