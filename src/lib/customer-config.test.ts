@@ -38,7 +38,7 @@ describe("customer server configuration", () => {
     expect(customerServiceKey(env)).toBeUndefined();
   });
 
-  it("opens a fresh signup limit window without changing recovery counters", () => {
+  it("opens fresh signup and recovery limit windows after earlier test attempts", () => {
     expect(requestLimitKey("customer-ip", "203.0.113.4", "+5511999999999")).toBe(
       "customer-signup-v2:203.0.113.4",
     );
@@ -46,7 +46,10 @@ describe("customer server configuration", () => {
       "customer-signup-v2:+5511999999999",
     );
     expect(requestLimitKey("recovery-phone", "203.0.113.4", "+5511999999999")).toBe(
-      "+5511999999999",
+      "customer-recovery-v2:+5511999999999",
+    );
+    expect(requestLimitKey("recovery-ip", "203.0.113.4", "+5511999999999")).toBe(
+      "customer-recovery-v2:203.0.113.4",
     );
   });
 });

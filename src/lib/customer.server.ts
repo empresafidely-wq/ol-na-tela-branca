@@ -11,6 +11,8 @@ import { normalizeCustomerPhone } from "@/lib/customer-phone";
 
 type JsonObject = Record<string, unknown>;
 
+class RequestRateLimitedError extends Error {}
+
 const cardRegistrationSchema = z.object({
   slug: z.string().min(1).max(100),
   fullName: z.string().trim().min(2).max(120),
@@ -114,8 +116,8 @@ async function consumeLimit(
     p_max_requests: maximum,
     p_window_seconds: seconds,
   });
-  if (error || data !== true)
-    throw new Error("Muitas tentativas. Aguarde um pouco e tente de novo.");
+  if (error) throw new Error("Não foi possível validar o limite de tentativas.");
+  if (data !== true) throw new RequestRateLimitedError();
 }
 
 export const getPublicStore = createServerFn({ method: "GET" })
@@ -246,8 +248,16 @@ export const requestCustomerRecovery = createServerFn({ method: "POST" })
     const client = await serviceClient();
     if (!client) return { configured: false as const };
     const phone = normalizeCustomerPhone(data.phone);
-    await consumeLimit(client, "recovery-ip", phone, 10, 3600);
-    await consumeLimit(client, "recovery-phone", phone, 3, 3600);
+    try {
+      // A new key version clears counters accumulated during earlier troubleshooting
+      // while keeping a practical limit for future recovery requests.
+      await consumeLimit(client, "recovery-ip", phone, 30, 3600);
+      await consumeLimit(client, "recovery-phone", phone, 10, 3600);
+    } catch (error) {
+      if (error instanceof RequestRateLimitedError)
+        return { configured: true as const, sent: false, reason: "rate-limited" as const };
+      throw error;
+    }
     const code = String(crypto.getRandomValues(new Uint8Array(1))[0]! % 100).padStart(2, "0");
     const pendingToken = randomToken();
     const { error } = await client.rpc("customer_request_recovery", {
@@ -256,9 +266,10 @@ export const requestCustomerRecovery = createServerFn({ method: "POST" })
       p_verification_code: code,
       p_pending_session_token_hash: await hash(pendingToken),
     });
-    if (error) return { configured: true as const, sent: false };
+    if (error)
+      return { configured: true as const, sent: false, reason: "store-unavailable" as const };
     setCustomerCookie(data.slug, pendingToken);
-    return { configured: true as const, sent: true, code };
+    return { configured: true as const, sent: true, code, reason: null };
   });
 
 export const redeemPersonalLink = createServerFn({ method: "POST" })

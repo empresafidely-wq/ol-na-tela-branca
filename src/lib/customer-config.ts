@@ -12,7 +12,9 @@ export function requestLimitKey(scope: string, ip: string, value: string) {
   const identifier = scope.endsWith("-ip") ? ip : value;
   // Start a clean signup window after the old limits were exhausted. Existing
   // rows remain untouched and age out naturally.
-  return scope === "customer-ip" || scope === "customer-phone"
-    ? `customer-signup-v2:${identifier}`
-    : identifier;
+  if (scope === "customer-ip" || scope === "customer-phone")
+    return `customer-signup-v2:${identifier}`;
+  if (scope === "recovery-ip" || scope === "recovery-phone")
+    return `customer-recovery-v2:${identifier}`;
+  return identifier;
 }

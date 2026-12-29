@@ -107,7 +107,14 @@ function CustomerEntryPage() {
         setNotice(
           "A recuperação está indisponível até concluir a configuração segura do servidor.",
         );
-      else if (!result.sent) setNotice("Pedido enviado. Confirme com o atendente.");
+      else if (!result.sent && result.reason === "rate-limited")
+        setNotice(
+          "Muitas tentativas de recuperação. Aguarde alguns minutos antes de tentar novamente.",
+        );
+      else if (!result.sent)
+        setNotice(
+          "Não foi possível registrar o pedido no momento. Confira a conexão e tente novamente.",
+        );
       else {
         setCode(result.code);
         setNotice(
