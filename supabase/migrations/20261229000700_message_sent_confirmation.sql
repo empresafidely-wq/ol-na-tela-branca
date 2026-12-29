@@ -75,3 +75,5 @@ grant execute on function public.staff_record_message_open(uuid, text) to authen
 revoke all on function public.staff_confirm_message_sent(uuid, text) from public, anon;
 grant execute on function public.staff_confirm_message_sent(uuid, text) to authenticated;
 
+notify pgrst, 'reload schema';
+

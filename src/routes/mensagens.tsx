@@ -72,6 +72,8 @@ function MessageEditorPage() {
   const [templateCategory, setTemplateCategory] = useState<MessageCategory>("service");
   const [notice, setNotice] = useState("");
   const [sentMessages, setSentMessages] = useState<Record<string, string>>({});
+  const [confirmingSent, setConfirmingSent] = useState(false);
+  const [confirmSentError, setConfirmSentError] = useState("");
   const [sentConfirmation, setSentConfirmation] = useState<{
     customerId: string;
     templateKey: string;
@@ -298,25 +300,35 @@ function MessageEditorPage() {
   }
 
   async function confirmMessageSent() {
-    if (sentConfirmation?.logStatus !== "ready") return;
+    if (sentConfirmation?.logStatus !== "ready" || confirmingSent) return;
+    setConfirmingSent(true);
+    setConfirmSentError("");
     const confirmSentRpc = appSupabase.rpc as unknown as (
       fn: string,
       args: { p_customer_id: string; p_template_key: string },
     ) => Promise<{ data: unknown; error: { message: string } | null }>;
-    const { error: confirmError } = await confirmSentRpc("staff_confirm_message_sent", {
-      p_customer_id: sentConfirmation.customerId,
-      p_template_key: sentConfirmation.templateKey,
-    });
-    if (confirmError) {
-      setNotice("Não consegui salvar a confirmação. Abra a mensagem novamente e tente de novo.");
-      return;
+    try {
+      const { error: confirmError } = await confirmSentRpc("staff_confirm_message_sent", {
+        p_customer_id: sentConfirmation.customerId,
+        p_template_key: sentConfirmation.templateKey,
+      });
+      if (confirmError) {
+        setConfirmSentError(`Não consegui salvar: ${confirmError.message}`);
+        return;
+      }
+      setSentMessages((current) => ({
+        ...current,
+        [sentConfirmation.customerId]: sentConfirmation.templateKey,
+      }));
+      setSentConfirmation(null);
+      setNotice("Confirmado: você marcou a mensagem como enviada.");
+    } catch (error) {
+      setConfirmSentError(
+        error instanceof Error ? error.message : "Falha inesperada ao salvar a confirmação.",
+      );
+    } finally {
+      setConfirmingSent(false);
     }
-    setSentMessages((current) => ({
-      ...current,
-      [sentConfirmation.customerId]: sentConfirmation.templateKey,
-    }));
-    setSentConfirmation(null);
-    setNotice("Confirmado: você marcou a mensagem como enviada.");
   }
 
   return (
@@ -632,6 +644,14 @@ function MessageEditorPage() {
                       ser aplicada para salvar o envio.
                     </p>
                   )}
+                  {confirmSentError && (
+                    <p
+                      role="alert"
+                      className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"
+                    >
+                      {confirmSentError}
+                    </p>
+                  )}
                   <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     <button
                       type="button"
@@ -642,11 +662,11 @@ function MessageEditorPage() {
                     </button>
                     <button
                       type="button"
-                      disabled={sentConfirmation.logStatus !== "ready"}
+                      disabled={sentConfirmation.logStatus !== "ready" || confirmingSent}
                       onClick={() => void confirmMessageSent()}
                       className="min-h-11 rounded-xl bg-emerald-700 px-4 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      Sim, enviei
+                      {confirmingSent ? "Salvando…" : "Sim, enviei"}
                     </button>
                   </div>
                 </section>
