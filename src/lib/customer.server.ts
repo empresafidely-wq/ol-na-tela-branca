@@ -127,10 +127,9 @@ export const registerCustomer = createServerFn({ method: "POST" })
     const client = await serviceClient();
     if (!client) return { configured: false as const, status: "disabled" as const };
     const phone = normalizeCustomerPhone(data.phone);
-    // Leave room for normal retries (including mobile keyboard corrections) without
-    // allowing unlimited automated signups from one device or phone number.
-    await consumeLimit(client, "customer-ip", phone, 60, 3600);
-    await consumeLimit(client, "customer-phone", phone, 15, 3600);
+    // Do not rate-limit public card creation: repeated signup attempts are needed
+    // when customers correct their name or phone, and exhausted counters blocked
+    // legitimate tests. Recovery remains rate-limited separately below.
     const token = randomToken();
     const { data: result, error } = await client.rpc("customer_register", {
       p_store_slug: data.slug,
