@@ -38,6 +38,6 @@ Armazene ambos como segredos do servidor, configure uma URL de webhook de teste 
 
 ## Limitações para revisar
 
-- A câmera da equipe ainda não lê QR; o painel já mostra e imprime o QR público da loja.
+- O painel mostra e imprime o QR público da loja. O cliente usa o próprio celular; o check-in aparece no painel para a equipe confirmar.
 - `/privacidade` e `/termos` são rascunhos e precisam da revisão da loja e de orientação jurídica.
 - Ainda não houve teste de backup, recuperação de dados ou aparelhos físicos.

@@ -465,7 +465,7 @@ function DashboardPage() {
                       <li key={request.id} className="rounded-xl bg-slate-50 p-4">
                         <p className="font-semibold">
                           {request.kind === "stamp"
-                            ? `${request.name} pediu um carimbo`
+                            ? `${request.name} fez check-in e pediu um carimbo`
                             : `${request.name} quer abrir o cartão em outro celular`}
                         </p>
                         <p className="mt-1 text-sm text-slate-600">
@@ -492,7 +492,7 @@ function DashboardPage() {
                               onClick={() => void respondToRequest(request, true)}
                               className="min-h-11 rounded-lg bg-[#14255c] px-4 font-bold text-white"
                             >
-                              Aprovar
+                              Confirmar carimbo
                             </button>
                           )}
                           <button

@@ -38,7 +38,7 @@ function CustomerCardPage() {
       setNotice(
         !result.configured
           ? "Pedir carimbo está indisponível até a loja configurar o servidor."
-          : (result.error ?? "Pedido enviado. Mostre o cartão no balcão."),
+          : (result.error ?? "Check-in enviado. A loja vai confirmar o carimbo pelo painel."),
       );
     } catch {
       setNotice("Não foi possível enviar o pedido. Confira a internet e tente novamente.");
@@ -137,7 +137,7 @@ function CustomerCardPage() {
                 onClick={() => void askForStamp()}
                 className="mt-4 min-h-12 w-full rounded-xl bg-[#ff5c26] px-5 font-bold text-white disabled:opacity-50"
               >
-                {busy ? "Enviando…" : "Pedir carimbo"}
+                {busy ? "Enviando check-in…" : "Fazer check-in e pedir carimbo"}
               </button>
             )}
             <div className="mt-5 rounded-xl bg-slate-50 p-4">

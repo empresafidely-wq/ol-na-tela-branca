@@ -9,10 +9,10 @@
 
 ## O que ainda depende de configuração ou implementação
 
-- A migration `20261229000300_access_and_operations.sql` está no repositório, mas ainda precisa ser aplicada e validada no projeto Supabase conectado.
+- As migrations de base e operação, mais os privilégios autenticados da `20261229000400_authenticated_table_access.sql`, foram aplicados/verificados no Supabase conectado.
 - O cadastro público, a recuperação e o convite precisam da chave privada no servidor Lovable. O código aceita `CARIMBOU_SUPABASE_SECRET_KEY` e também o nome `KEYSUP` já usado na configuração do projeto; nunca usar `VITE_`.
 - Stripe Checkout e webhook verificado não estão implementados. Somente o teste grátis está disponível e a tela informa que cobrança está desativada.
-- O painel mostra e imprime o QR público da loja. Leitura do QR pela câmera da equipe ainda falta; busca manual está disponível.
+- O painel mostra/imprime o QR público da loja; o cliente escaneia no próprio celular e o check-in aparece para a equipe confirmar.
 - Privacidade e termos são rascunhos operacionais que precisam de revisão antes da publicação.
 - Não foi possível validar iPhone, Android ou navegador interno do Instagram nesta sessão.
 
@@ -20,7 +20,7 @@
 
 - `pnpm run lint`: passou, com 6 avisos preexistentes de Fast Refresh em componentes da interface.
 - `pnpm run typecheck`: passou.
-- `pnpm run test`: passou; 1 teste de roteamento. A cobertura não inclui banco, Auth, permissões, cookies, Stripe ou testes ponta a ponta.
+- `pnpm run test`: passou; 3 testes em 2 arquivos. A cobertura não inclui operação ponta a ponta de Auth, sessão do cliente, QR físico ou aparelho real.
 - `pnpm run build`: passou.
 - Supabase: nenhuma migration foi aplicada ao banco nesta sessão.
 
@@ -30,4 +30,4 @@
 2. Configure `CARIMBOU_SUPABASE_SECRET_KEY` apenas nos segredos do servidor usado pela publicação e teste cadastro e recuperação.
 3. Para convites, confira também o envio de e-mail do Supabase.
 4. Antes de cobrar, implementar Checkout e webhook Stripe em modo de teste.
-5. Implementar QR imprimível e leitura por câmera e testar em aparelhos reais.
+5. Testar QR do balcão, check-in, aprovação de carimbo, recuperação e ciclo de prêmio em celulares reais.
