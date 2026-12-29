@@ -19,6 +19,19 @@ describe("message recommendations", () => {
     ).toBe("miss-you");
   });
 
+  it("moves inactive customers into the 60-day and 90-day recovery stages", () => {
+    const customer = {
+      stampBalance: 2,
+      stampsRequired: 5,
+      rewardReady: false,
+      lastStampAt: "2026-10-30T12:00:00.000Z",
+    };
+    expect(recommendationFor(customer, now)).toBe("miss-you-60");
+    expect(recommendationFor({ ...customer, lastStampAt: "2026-09-30T12:00:00.000Z" }, now)).toBe(
+      "miss-you-90",
+    );
+  });
+
   it("prioritizes a ready reward and the one-stamp milestone", () => {
     expect(
       recommendationFor({

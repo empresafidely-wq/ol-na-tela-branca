@@ -77,6 +77,11 @@ const SEGMENTS: { id: Segment; title: string; description: string; templateId?: 
     templateId: "welcome",
   },
 ];
+const RECOVERY_SEGMENT_BY_TEMPLATE: Partial<Record<string, Segment>> = {
+  "miss-you": "miss-you-30",
+  "miss-you-60": "miss-you-60",
+  "miss-you-90": "miss-you-90",
+};
 
 function MessageEditorPage() {
   const { store, loading, error } = useStoreAccess();
@@ -230,7 +235,8 @@ function MessageEditorPage() {
       }
       return recommendationFor(customer) === target;
     });
-  const audience = segmentCustomers(segment).filter((customer) => {
+  const audienceSegment = RECOVERY_SEGMENT_BY_TEMPLATE[chosenTemplate?.id ?? ""] ?? segment;
+  const audience = segmentCustomers(audienceSegment).filter((customer) => {
     if (chosenTemplate?.category === "promotion" && !customer.acceptedPromotions) return false;
     return true;
   });
@@ -404,8 +410,23 @@ function MessageEditorPage() {
                     stampBalance: 3,
                     stampsRequired: 5,
                     rewardReady: false,
-                    lastStampAt: new Date().toISOString(),
+                    lastStampAt: new Date(
+                      Date.now() -
+                        (chosenTemplate.id === "miss-you"
+                          ? 30
+                          : chosenTemplate.id === "miss-you-60"
+                            ? 60
+                            : chosenTemplate.id === "miss-you-90"
+                              ? 90
+                              : 0) *
+                          86_400_000,
+                    ).toISOString(),
                   })}
+                </p>
+              )}
+              {chosenTemplate && RECOVERY_SEGMENT_BY_TEMPLATE[chosenTemplate.id] && (
+                <p className="mt-2 text-xs text-slate-500">
+                  Este modelo aparece apenas para clientes dentro da faixa de dias correspondente.
                 </p>
               )}
               {selectedTemplateId === "recommended" && (
