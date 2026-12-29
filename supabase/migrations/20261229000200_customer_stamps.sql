@@ -330,7 +330,7 @@ $$;
 create or replace function public.customer_card_snapshot(p_session_hash bytea)
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$

@@ -139,11 +139,22 @@ export const registerCustomer = createServerFn({ method: "POST" })
       p_promotions_opt_in: data.promotionsAccepted,
       p_session_hash: await hash(token),
     });
-    if (error)
+    if (error) {
+      console.error("customer_register RPC failed", {
+        code: error.code,
+        message: error.message,
+      });
       return {
         configured: true as const,
         status: "error" as const,
         message: "Não foi possível criar o cartão. Confira os dados ou fale com a loja.",
+      };
+    }
+    if ((result as JsonObject | null)?.["status"] === "unavailable")
+      return {
+        configured: true as const,
+        status: "error" as const,
+        message: "O cartão desta loja não está disponível. Fale com a loja.",
       };
     if ((result as JsonObject | null)?.["status"] === "existing")
       return { configured: true as const, status: "existing" as const };
