@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { ArrowLeft, ArrowRight, Gift, Heart, Sparkles } from "lucide-react";
 import { appSupabase, errorMessage } from "@/lib/supabase-app";
 
 export const Route = createFileRoute("/criar")({ component: CreateStorePage });
@@ -133,220 +134,323 @@ function CreateStorePage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f7f8fc] px-5 py-8 text-[#111a38]">
-      <div className="mx-auto max-w-xl">
-        <Link to="/" className="text-xl font-extrabold text-[#14255c]">
-          Carimbou<span className="text-[#ff5c26]">.</span>
-        </Link>
-        <p className="mt-7 text-sm font-bold uppercase tracking-wide text-[#ff5c26]">Só 3 passos</p>
-        <h1 className="mt-2 text-3xl font-extrabold text-[#14255c] sm:text-4xl">
-          Crie seu cartão fidelidade
-        </h1>
-        <p className="mt-2 text-slate-600">Monte o programa e ative sua loja agora.</p>
-        <div className="mt-6 h-2 overflow-hidden rounded-full bg-slate-200">
-          <div
-            className="h-full rounded-full bg-[#ff5c26] transition-all"
-            style={{ width: `${((step + 1) / 3) * 100}%` }}
-          />
-        </div>
-        <p className="mt-3 text-sm font-semibold text-slate-500">Passo {step + 1} de 3</p>
-        <form
-          onSubmit={
-            step === 2
-              ? activate
-              : (event) => {
-                  event.preventDefault();
-                  setStep((current) => Math.min(current + 1, 2));
-                }
-          }
-          className="mt-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9"
-        >
-          {step === 0 && (
-            <>
-              <h1 className="text-3xl font-bold text-[#14255c]">Qual é o nome do seu negócio?</h1>
-              <p className="mt-2 text-slate-600">Ele vai aparecer no cartão dos seus clientes.</p>
-              <label className="mt-7 block text-sm font-semibold">
-                Nome da loja
-                <input
-                  autoFocus
-                  required
-                  minLength={2}
-                  maxLength={80}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Ex.: Barbearia Central"
-                  className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4 text-base"
-                />
-              </label>
-            </>
-          )}
-          {step === 1 && (
-            <>
-              <h2 className="text-3xl font-bold text-[#14255c]">Monte seu cartão</h2>
-              <p className="mt-2 text-slate-600">Escolha o prêmio e a meta para seus clientes.</p>
-              <label className="mt-7 block text-sm font-semibold">
-                Tipo de negócio
-                <select
-                  value={business}
-                  onChange={(e) => setBusiness(e.target.value)}
-                  className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4 text-base"
-                >
-                  <option value="barbearia">Barbearia</option>
-                  <option value="cabeleireiro">Salão de beleza</option>
-                  <option value="cafe">Café ou restaurante</option>
-                  <option value="outro">Outro</option>
-                </select>
-              </label>
-              <label className="mt-5 block text-sm font-semibold">
-                Prêmio
-                <input
-                  required
-                  minLength={2}
-                  maxLength={120}
-                  value={reward}
-                  onChange={(e) => setReward(e.target.value)}
-                  placeholder="Ex.: Um corte grátis"
-                  className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4 text-base"
-                />
-              </label>
-              <fieldset className="mt-5">
-                <legend className="text-sm font-semibold">Carimbos para ganhar</legend>
-                <div className="mt-2 grid grid-cols-3 gap-3">
-                  {[5, 8, 10].map((n) => (
-                    <label
-                      key={n}
-                      className={`grid min-h-14 cursor-pointer place-items-center rounded-xl border-2 font-bold ${required === String(n) ? "border-[#14255c] bg-[#eef1fb] text-[#14255c]" : "border-slate-200"}`}
-                    >
-                      <input
-                        type="radio"
-                        name="stamps"
-                        value={n}
-                        checked={required === String(n)}
-                        onChange={(e) => setRequired(e.target.value)}
-                        className="sr-only"
-                      />
-                      {n}
-                    </label>
-                  ))}
+    <main className="relative min-h-screen overflow-hidden bg-[#fbf8f6] px-4 py-5 text-[#202443] sm:px-6 sm:py-8">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-24 top-36 size-72 rounded-full bg-[#f4e4e2] opacity-70 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-24 bottom-8 size-80 rounded-full bg-[#e9e8f4] opacity-70 blur-3xl"
+      />
+      <div className="relative mx-auto max-w-5xl">
+        <header className="flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
+            <span className="grid size-9 place-items-center rounded-2xl bg-[#f8e5df] text-[#df654b]">
+              <Heart aria-hidden="true" className="size-4 fill-current" />
+            </span>
+            <span>
+              Carimbou<span className="text-[#e56b52]">.</span>
+            </span>
+          </Link>
+          <span className="hidden items-center gap-2 rounded-full border border-white/80 bg-white/70 px-3.5 py-2 text-xs font-medium text-[#77778d] shadow-sm sm:inline-flex">
+            <Sparkles aria-hidden="true" className="size-3.5 text-[#df8e70]" />
+            Um carinho a cada visita
+          </span>
+        </header>
+
+        <div className="mt-7 grid gap-5 lg:mt-12 lg:grid-cols-[0.92fr_1.08fr] lg:items-stretch lg:gap-8">
+          <section className="rounded-[2rem] border border-white/80 bg-white/60 p-4 shadow-[0_18px_60px_-42px_rgba(44,37,67,0.25)] sm:p-6 lg:flex lg:flex-col lg:justify-between lg:p-8">
+            <div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="rounded-full bg-[#f7ece8] px-3 py-1.5 text-xs font-semibold text-[#a45e50]">
+                  Uma ideia simples, muito especial
+                </span>
+                <span className="text-xs font-medium text-[#8b8998]">Prévia do cartão</span>
+              </div>
+              <div
+                className="relative mt-4 overflow-hidden rounded-[1.6rem] p-5 text-white shadow-[0_20px_40px_-24px_rgba(25,29,65,0.55)] transition-colors sm:p-6"
+                style={{ backgroundColor: color }}
+              >
+                <div className="absolute -right-8 -top-10 size-36 rounded-full border border-white/10 bg-white/5" />
+                <div className="absolute -bottom-16 right-16 size-40 rounded-full border border-white/10" />
+                <div className="relative flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/15 text-[#ffe5b7]">
+                      <Gift aria-hidden="true" className="size-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate font-bold">{name || "Sua loja"}</p>
+                      <p className="mt-0.5 text-xs text-white/70">Cartão fidelidade</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-lg font-bold leading-none">0/{required}</p>
+                    <p className="mt-1 text-[11px] text-white/70">carimbos</p>
+                  </div>
                 </div>
-              </fieldset>
-              <label className="mt-5 block text-sm font-semibold">
-                Cor do cartão
-                <div className="mt-2 flex min-h-12 items-center gap-3 rounded-xl border border-slate-300 px-3">
-                  <input
-                    aria-label="Cor do cartão"
-                    type="color"
-                    value={color}
-                    onChange={(e) => setColor(e.target.value)}
-                    className="size-9 border-0 bg-transparent"
-                  />
-                  <span>{color}</span>
-                </div>
-              </label>
-              <div className="mt-6 rounded-2xl p-5 text-white" style={{ backgroundColor: color }}>
-                <p className="text-xs font-bold tracking-widest">CARTÃO FIDELIDADE</p>
-                <p className="font-bold">{name || "Sua loja"}</p>
-                <div className="my-4 flex flex-wrap gap-2">
+                <div className="relative mt-5 grid grid-cols-5 gap-2 rounded-2xl bg-black/10 p-3 sm:gap-2.5 sm:p-4">
                   {Array.from({ length: Number(required) }, (_, index) => (
                     <span
                       key={index}
-                      className="grid size-8 place-items-center rounded-full border border-white/60 text-xs"
+                      aria-hidden="true"
+                      className="grid aspect-square max-h-10 place-items-center rounded-full border border-white/25 bg-white/[0.07] text-[10px] text-white/45"
                     >
                       {index + 1}
                     </span>
                   ))}
                 </div>
-                <p className="text-sm">Ganhe {reward || "seu prêmio"}</p>
+                <div className="relative mt-4 flex items-end justify-between gap-3 border-t border-white/15 pt-4">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/60">
+                      Um presente para você
+                    </p>
+                    <p className="mt-1 truncate text-sm font-semibold sm:text-base">
+                      {reward || "Seu prêmio especial"}
+                    </p>
+                  </div>
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white/15 text-[#ffe5b7]">
+                    <Heart aria-hidden="true" className="size-4" />
+                  </span>
+                </div>
               </div>
-            </>
-          )}
-          {step === 2 && (
-            <>
-              <h2 className="text-3xl font-bold text-[#14255c]">Ative sua loja</h2>
-              <p className="mt-2 text-slate-600">Crie seu acesso e abra o painel em seguida.</p>
-              <div className="mt-6 rounded-2xl p-5 text-white" style={{ backgroundColor: color }}>
-                <p className="font-bold">{name}</p>
-                <p className="mt-2 text-sm">
-                  Prêmio: {reward} · {required} carimbos
-                </p>
-              </div>
-              {!signedIn && (
-                <>
-                  <label className="mt-6 block text-sm font-semibold">
-                    E-mail
-                    <input
-                      required
-                      type="email"
-                      autoComplete="email"
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4 text-base"
-                    />
-                  </label>
-                  <label className="mt-4 block text-sm font-semibold">
-                    Senha (mínimo 8 caracteres)
-                    <input
-                      required
-                      type="password"
-                      minLength={8}
-                      autoComplete="new-password"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4 text-base"
-                    />
-                  </label>
-                </>
-              )}
-              {signedIn && !checkingAccess && (
-                <p className="mt-5 rounded-xl bg-[#eef1fb] p-3 text-sm text-[#14255c]">
-                  Seu acesso está conectado. Ao ativar, a loja será criada nesta conta.
-                </p>
-              )}
-              <label className="mt-6 flex items-start gap-3 text-sm leading-6">
-                <input
-                  required
-                  type="checkbox"
-                  checked={termsAccepted}
-                  onChange={(event) => setTermsAccepted(event.target.checked)}
-                  className="mt-1 size-5 accent-[#14255c]"
-                />
-                Li e aceito os termos de uso e a política de privacidade.
-              </label>
-              <p className="mt-4 text-sm text-slate-500">
-                O teste grátis fica ativo por 7 dias. Não há cobrança nesta etapa.
-              </p>
-            </>
-          )}
-          {message && (
-            <p
-              role="alert"
-              className="mt-5 rounded-xl bg-[#fff0ea] p-3 text-sm leading-6 text-[#7f2a0d]"
-            >
-              {message}
+            </div>
+            <p className="mt-3 text-center text-xs text-[#898797] lg:mt-5">
+              Assim seu programa pode aparecer para cada cliente.
             </p>
-          )}
-          <div className="mt-8 flex gap-3">
-            {step > 0 && (
-              <button
-                type="button"
-                onClick={() => setStep((current) => current - 1)}
-                className="min-h-12 rounded-xl border border-slate-300 px-5 font-bold text-[#14255c]"
-              >
-                Voltar
-              </button>
-            )}
-            <button
-              disabled={busy || (step === 2 && checkingAccess)}
-              className="min-h-12 flex-1 rounded-xl bg-[#ff5c26] px-5 font-bold text-white disabled:opacity-60"
+          </section>
+
+          <section className="rounded-[2rem] border border-[#eee8e6] bg-white p-5 shadow-[0_22px_70px_-46px_rgba(39,36,61,0.26)] sm:p-8 lg:p-10">
+            <div className="flex items-center justify-between gap-4">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#a0746e]">
+                Vamos criar sua fidelidade
+              </p>
+              <span className="rounded-full bg-[#f8f2f0] px-3 py-1.5 text-xs font-semibold text-[#786d78]">
+                {step + 1} de 3
+              </span>
+            </div>
+            <div className="mt-4 grid grid-cols-3 gap-2" aria-label={`Etapa ${step + 1} de 3`}>
+              {[0, 1, 2].map((item) => (
+                <span
+                  key={item}
+                  className={`h-1.5 rounded-full transition-colors ${item <= step ? "bg-[#d87965]" : "bg-[#eee9e8]"}`}
+                />
+              ))}
+            </div>
+
+            <form
+              onSubmit={
+                step === 2
+                  ? activate
+                  : (event) => {
+                      event.preventDefault();
+                      setStep((current) => Math.min(current + 1, 2));
+                    }
+              }
+              className="mt-7"
             >
-              {busy ? "Ativando…" : step === 2 ? "Criar acesso e ativar" : "Continuar"}
-            </button>
-          </div>
-        </form>
-        <p className="mt-5 text-center text-sm text-slate-600">
+              <h1 className="text-[1.7rem] font-bold leading-tight tracking-tight text-[#252744] sm:text-3xl">
+                {step === 0
+                  ? "Como se chama o seu negócio?"
+                  : step === 1
+                    ? "Vamos escolher um mimo"
+                    : "Seu cartão está quase pronto"}
+              </h1>
+              <p className="mt-2 text-sm leading-6 text-[#777789] sm:text-base">
+                {step === 0
+                  ? "Esse nome vai receber seus clientes no cartão digital."
+                  : step === 1
+                    ? "Personalize a recompensa e os carimbos no seu ritmo."
+                    : "Crie seu acesso para guardar tudo e abrir o painel."}
+              </p>
+
+              {step === 0 && (
+                <label className="mt-7 block text-sm font-semibold text-[#37364f]">
+                  Nome do negócio
+                  <input
+                    autoFocus
+                    required
+                    minLength={2}
+                    maxLength={80}
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    placeholder="Ex.: Ateliê da Vila"
+                    className="mt-2 min-h-14 w-full rounded-2xl border border-[#e8e2e0] bg-[#fffdfc] px-4 text-base font-medium outline-none transition placeholder:font-normal placeholder:text-[#b3afb5] focus:border-[#d87965] focus:ring-4 focus:ring-[#d87965]/10"
+                  />
+                  <span className="mt-2 block text-xs font-normal text-[#9693a0]">
+                    Você pode mudar esse nome depois.
+                  </span>
+                </label>
+              )}
+
+              {step === 1 && (
+                <div className="mt-6 space-y-5">
+                  <label className="block text-sm font-semibold text-[#37364f]">
+                    Tipo de negócio
+                    <select
+                      value={business}
+                      onChange={(event) => setBusiness(event.target.value)}
+                      className="mt-2 min-h-13 w-full rounded-2xl border border-[#e8e2e0] bg-[#fffdfc] px-4 text-base outline-none transition focus:border-[#d87965] focus:ring-4 focus:ring-[#d87965]/10"
+                    >
+                      <option value="barbearia">Barbearia</option>
+                      <option value="cabeleireiro">Salão de beleza</option>
+                      <option value="cafe">Café ou restaurante</option>
+                      <option value="outro">Outro</option>
+                    </select>
+                  </label>
+                  <label className="block text-sm font-semibold text-[#37364f]">
+                    Prêmio para quem completar
+                    <input
+                      required
+                      minLength={2}
+                      maxLength={120}
+                      value={reward}
+                      onChange={(event) => setReward(event.target.value)}
+                      placeholder="Ex.: Um café por conta da casa"
+                      className="mt-2 min-h-13 w-full rounded-2xl border border-[#e8e2e0] bg-[#fffdfc] px-4 text-base font-normal outline-none transition placeholder:text-[#b3afb5] focus:border-[#d87965] focus:ring-4 focus:ring-[#d87965]/10"
+                    />
+                  </label>
+                  <fieldset>
+                    <legend className="text-sm font-semibold text-[#37364f]">
+                      Quantos carimbos para ganhar?
+                    </legend>
+                    <div className="mt-2 grid grid-cols-3 gap-2.5">
+                      {[5, 8, 10].map((count) => (
+                        <label
+                          key={count}
+                          className={`grid min-h-12 cursor-pointer place-items-center rounded-2xl border text-sm font-bold transition ${required === String(count) ? "border-[#d87965] bg-[#fcf0ec] text-[#a85240] shadow-sm" : "border-[#e8e2e0] text-[#777789] hover:bg-[#fffaf8]"}`}
+                        >
+                          <input
+                            type="radio"
+                            name="stamps"
+                            value={count}
+                            checked={required === String(count)}
+                            onChange={(event) => setRequired(event.target.value)}
+                            className="sr-only"
+                          />
+                          {count} carimbos
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <label className="flex items-center justify-between rounded-2xl border border-[#eee8e6] bg-[#fffdfc] px-4 py-3 text-sm font-semibold text-[#37364f]">
+                    Cor do cartão
+                    <span className="flex items-center gap-2 text-xs font-medium text-[#898797]">
+                      {color.toUpperCase()}
+                      <input
+                        aria-label="Cor do cartão"
+                        type="color"
+                        value={color}
+                        onChange={(event) => setColor(event.target.value)}
+                        className="size-9 cursor-pointer rounded-xl border-0 bg-transparent p-0"
+                      />
+                    </span>
+                  </label>
+                </div>
+              )}
+
+              {step === 2 && (
+                <div className="mt-6 space-y-4">
+                  <div className="rounded-2xl bg-[#f9f3f1] p-4">
+                    <p className="font-semibold text-[#37364f]">{name}</p>
+                    <p className="mt-1 text-sm text-[#777789]">
+                      {reward} <span className="px-1 text-[#c3a6a0]">·</span> {required} carimbos
+                    </p>
+                  </div>
+                  {!signedIn && (
+                    <>
+                      <label className="block text-sm font-semibold text-[#37364f]">
+                        E-mail
+                        <input
+                          required
+                          type="email"
+                          autoComplete="email"
+                          value={email}
+                          onChange={(event) => setEmail(event.target.value)}
+                          className="mt-2 min-h-13 w-full rounded-2xl border border-[#e8e2e0] bg-[#fffdfc] px-4 text-base font-normal outline-none transition focus:border-[#d87965] focus:ring-4 focus:ring-[#d87965]/10"
+                        />
+                      </label>
+                      <label className="block text-sm font-semibold text-[#37364f]">
+                        Senha{" "}
+                        <span className="font-normal text-[#9693a0]">(mínimo 8 caracteres)</span>
+                        <input
+                          required
+                          type="password"
+                          minLength={8}
+                          autoComplete="new-password"
+                          value={password}
+                          onChange={(event) => setPassword(event.target.value)}
+                          className="mt-2 min-h-13 w-full rounded-2xl border border-[#e8e2e0] bg-[#fffdfc] px-4 text-base font-normal outline-none transition focus:border-[#d87965] focus:ring-4 focus:ring-[#d87965]/10"
+                        />
+                      </label>
+                    </>
+                  )}
+                  {signedIn && !checkingAccess && (
+                    <p className="rounded-2xl bg-[#f3f0f8] p-4 text-sm text-[#4d496c]">
+                      Seu acesso já está conectado. A loja será criada nesta conta.
+                    </p>
+                  )}
+                  <label className="flex items-start gap-3 rounded-2xl border border-[#eee8e6] p-4 text-sm leading-6 text-[#666577]">
+                    <input
+                      required
+                      type="checkbox"
+                      checked={termsAccepted}
+                      onChange={(event) => setTermsAccepted(event.target.checked)}
+                      className="mt-1 size-4 shrink-0 accent-[#d87965]"
+                    />
+                    <span>
+                      Li e aceito os{" "}
+                      <Link to="/termos" className="font-semibold text-[#a85240] underline">
+                        termos de uso
+                      </Link>{" "}
+                      e a{" "}
+                      <Link to="/privacidade" className="font-semibold text-[#a85240] underline">
+                        política de privacidade
+                      </Link>
+                      .
+                    </span>
+                  </label>
+                  <p className="text-xs leading-5 text-[#898797]">
+                    Seu teste grátis dura 7 dias. Nenhuma cobrança é feita nesta etapa.
+                  </p>
+                </div>
+              )}
+
+              {message && (
+                <p
+                  role="alert"
+                  className="mt-5 rounded-2xl bg-[#fff0ec] p-4 text-sm leading-6 text-[#874d41]"
+                >
+                  {message}
+                </p>
+              )}
+              <div className="mt-7 flex gap-3">
+                {step > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setStep((current) => current - 1)}
+                    className="inline-flex min-h-13 items-center justify-center gap-2 rounded-2xl border border-[#e8e2e0] px-4 text-sm font-semibold text-[#625f72] transition hover:bg-[#fbf8f6]"
+                  >
+                    <ArrowLeft aria-hidden="true" className="size-4" />
+                    Voltar
+                  </button>
+                )}
+                <button
+                  disabled={busy || (step === 2 && checkingAccess)}
+                  className="inline-flex min-h-13 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#d87965] px-5 text-sm font-bold text-white shadow-[0_8px_20px_-10px_rgba(184,91,72,0.75)] transition hover:bg-[#c96b58] disabled:cursor-wait disabled:opacity-60"
+                >
+                  {busy ? "Preparando sua loja…" : step === 2 ? "Criar meu cartão" : "Continuar"}
+                  {!busy && <ArrowRight aria-hidden="true" className="size-4" />}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+
+        <p className="relative mt-5 text-center text-sm text-[#898797]">
           Já tem uma loja?{" "}
-          <Link to="/entrar" className="font-bold text-[#14255c] underline">
-            Entrar
+          <Link to="/entrar" className="font-semibold text-[#a85240] underline underline-offset-4">
+            Entrar na minha conta
           </Link>
         </p>
       </div>
