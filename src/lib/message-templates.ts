@@ -39,8 +39,22 @@ export const PRESET_TEMPLATES: MessageTemplate[] = [
   },
   {
     id: "miss-you",
-    name: "Sentimos sua falta · 30 dias",
-    body: "Oi, {nome}! Faz {dias} dias que não vemos você na {loja}. Seu cartão está com {carimbos}/{total} carimbos. Vamos continuar?",
+    name: "Sentimos sua falta · 30 a 59 dias",
+    body: "Oi, {nome}! Faz {dias} dias que você não aparece na {loja}. Sentimos sua falta 😊 Seu cartão está com {carimbos}/{total} carimbos. Quando quiser voltar, vamos adorar receber você!",
+    category: "service",
+    preset: true,
+  },
+  {
+    id: "miss-you-60",
+    name: "Saudade · 60 a 89 dias",
+    body: "Oi, {nome}! Já faz {dias} dias desde sua última visita à {loja} e a gente está com saudade 😊 Seu cartão continua com {carimbos}/{total} carimbos. Quando quiser voltar, estaremos esperando você!",
+    category: "service",
+    preset: true,
+  },
+  {
+    id: "miss-you-90",
+    name: "Faz tempo · 90 dias ou mais",
+    body: "Oi, {nome}! Faz {dias} dias que você não vem à {loja}. Seu cartão continua aqui, com {carimbos}/{total} carimbos. Se quiser retomar, é só aparecer. Vamos gostar de ver você de novo!",
     category: "service",
     preset: true,
   },
@@ -80,6 +94,8 @@ export function recommendationFor(customer: MessageCustomerState, now = Date.now
     return "one-left";
   const inactiveDays = daysSince(customer.lastStampAt, now);
   if (inactiveDays === null) return "welcome";
+  if (inactiveDays >= 90) return "miss-you-90";
+  if (inactiveDays >= 60) return "miss-you-60";
   if (inactiveDays !== null && inactiveDays >= 30) return "miss-you";
   if (inactiveDays !== null && inactiveDays <= 1) return "check-in";
   return "progress";

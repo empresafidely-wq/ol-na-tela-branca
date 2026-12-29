@@ -22,7 +22,15 @@ type MessageCustomer = MessageCustomerState & {
   rewardName: string;
   acceptedPromotions: boolean;
 };
-type Segment = "all" | "check-in" | "one-left" | "reward-ready" | "miss-you" | "welcome";
+type Segment =
+  | "all"
+  | "check-in"
+  | "one-left"
+  | "reward-ready"
+  | "miss-you-30"
+  | "miss-you-60"
+  | "miss-you-90"
+  | "welcome";
 const CUSTOM_STORAGE_PREFIX = "carimbou:message-templates:";
 const SEGMENTS: { id: Segment; title: string; description: string; templateId?: string }[] = [
   { id: "all", title: "Todos os clientes", description: "Veja a lista completa." },
@@ -45,10 +53,22 @@ const SEGMENTS: { id: Segment; title: string; description: string; templateId?: 
     templateId: "reward-ready",
   },
   {
-    id: "miss-you",
-    title: "Sem vir há 30 dias",
-    description: "Chame clientes que estão sumidos.",
+    id: "miss-you-30",
+    title: "Sumidos há 30 a 59 dias",
+    description: "Faça o primeiro convite para voltar.",
     templateId: "miss-you",
+  },
+  {
+    id: "miss-you-60",
+    title: "Sentimos sua falta · 60 a 89 dias",
+    description: "Uma mensagem pessoal de saudade, sem presumir por que o cliente sumiu.",
+    templateId: "miss-you-60",
+  },
+  {
+    id: "miss-you-90",
+    title: "Inativos há 90 dias ou mais",
+    description: "Convide com cuidado quem está há bastante tempo sem visitar.",
+    templateId: "miss-you-90",
   },
   {
     id: "welcome",
@@ -196,9 +216,17 @@ function MessageEditorPage() {
   const segmentCustomers = (target: Segment) =>
     rows.filter((customer) => {
       if (target === "all") return true;
-      if (target === "miss-you") {
+      if (target === "miss-you-30") {
         const inactiveDays = daysSince(customer.lastStampAt);
-        return inactiveDays !== null && inactiveDays >= 30;
+        return inactiveDays !== null && inactiveDays >= 30 && inactiveDays < 60;
+      }
+      if (target === "miss-you-60") {
+        const inactiveDays = daysSince(customer.lastStampAt);
+        return inactiveDays !== null && inactiveDays >= 60 && inactiveDays < 90;
+      }
+      if (target === "miss-you-90") {
+        const inactiveDays = daysSince(customer.lastStampAt);
+        return inactiveDays !== null && inactiveDays >= 90;
       }
       return recommendationFor(customer) === target;
     });
@@ -209,8 +237,11 @@ function MessageEditorPage() {
 
   function templateFor(customer: MessageCustomer) {
     if (selectedTemplateId !== "recommended" && chosenTemplate) return chosenTemplate;
-    if (segment === "miss-you" && (daysSince(customer.lastStampAt) ?? 0) >= 30)
-      return templates.find((template) => template.id === "miss-you") ?? PRESET_TEMPLATES[0]!;
+    const segmentTemplateId = SEGMENTS.find((item) => item.id === segment)?.templateId;
+    if (segmentTemplateId)
+      return (
+        templates.find((template) => template.id === segmentTemplateId) ?? PRESET_TEMPLATES[0]!
+      );
     const recommendedId = recommendationFor(customer);
     return templates.find((template) => template.id === recommendedId) ?? PRESET_TEMPLATES[0]!;
   }
@@ -380,7 +411,7 @@ function MessageEditorPage() {
               {selectedTemplateId === "recommended" && (
                 <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
                   O modelo muda para cada cliente: agradecimento após carimbo, falta 1 carimbo,
-                  prêmio disponível ou retorno após 30 dias.
+                  prêmio disponível ou recuperação por faixa de tempo sem visita.
                 </p>
               )}
               <div className="mt-4 flex flex-wrap gap-2">
@@ -533,10 +564,6 @@ function MessageEditorPage() {
                 <p className="mt-4 text-sm text-slate-600">{audience.length} cliente(s)</p>
                 <ul className="mt-3 grid gap-3">
                   {audience.map((customer) => {
-                    const recommendedId = recommendationFor(customer);
-                    const recommended =
-                      templates.find((template) => template.id === recommendedId) ??
-                      PRESET_TEMPLATES[0]!;
                     const actual = templateFor(customer);
                     const age = daysSince(customer.lastStampAt);
                     const activity =
@@ -565,9 +592,7 @@ function MessageEditorPage() {
                           </div>
                           <div className="flex flex-col items-start gap-2 sm:items-end">
                             <span className="rounded-full bg-[#eef1fb] px-3 py-1 text-xs font-semibold text-[#14255c]">
-                              {selectedTemplateId === "recommended"
-                                ? recommended.name
-                                : actual.name}
+                              {actual.name}
                             </span>
                             {actual.category === "promotion" && !customer.acceptedPromotions ? (
                               <span className="text-xs text-slate-500">
