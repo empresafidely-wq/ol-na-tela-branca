@@ -987,6 +987,10 @@ export type Database = {
         Args: { p_customer_id: string }
         Returns: undefined
       }
+      owner_delete_customers: {
+        Args: { p_customer_ids: string[] }
+        Returns: number
+      }
       owner_change_customer_phone: {
         Args: { p_customer_id: string; p_phone_e164: string }
         Returns: undefined

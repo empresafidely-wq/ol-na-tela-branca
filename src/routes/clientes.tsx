@@ -35,6 +35,7 @@ function CustomersPage() {
   const [editId, setEditId] = useState("");
   const [newPhone, setNewPhone] = useState("");
   const [busy, setBusy] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     if (!store) return;
@@ -133,6 +134,48 @@ function CustomersPage() {
     if (!deleteError) await load();
   }
 
+  const allVisibleSelected =
+    visible.length > 0 && visible.every((customer) => selectedIds.includes(customer.id));
+
+  function toggleVisibleSelection() {
+    setSelectedIds((current) =>
+      allVisibleSelected
+        ? current.filter((id) => !visible.some((customer) => customer.id === id))
+        : [...new Set([...current, ...visible.map((customer) => customer.id)])],
+    );
+  }
+
+  async function deleteSelectedCustomers() {
+    if (!store || role !== "owner" || selectedIds.length === 0) return;
+    const selectedCustomers = rows.filter((customer) => selectedIds.includes(customer.id));
+    const names = selectedCustomers
+      .slice(0, 5)
+      .map((customer) => customer.full_name)
+      .join(", ");
+    const extraCount = selectedCustomers.length - Math.min(selectedCustomers.length, 5);
+    const description = extraCount > 0 ? `${names} e mais ${extraCount}` : names;
+    if (
+      !window.confirm(
+        `Excluir definitivamente ${selectedCustomers.length} cliente(s)${description ? `: ${description}` : ""}? Isso também apaga os cartões, carimbos, resgates e histórico de mensagens. Esta ação não pode ser desfeita.`,
+      )
+    )
+      return;
+
+    setBusy(true);
+    setNotice("");
+    const { data, error: deleteError } = await appSupabase.rpc("owner_delete_customers", {
+      p_customer_ids: selectedIds,
+    });
+    setBusy(false);
+    if (deleteError) {
+      setNotice(`Não foi possível excluir os clientes: ${deleteError.message}`);
+      return;
+    }
+    setSelectedIds([]);
+    setNotice(`${data ?? selectedIds.length} cliente(s) excluído(s) permanentemente.`);
+    await load();
+  }
+
   return (
     <PanelFrame title="Clientes" storeName={store?.name}>
       <PanelState loading={loading} error={error}>
@@ -163,6 +206,43 @@ function CustomersPage() {
                 {notice}
               </p>
             )}
+            {role === "owner" && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
+                <label className="flex min-h-10 items-center gap-3 px-1 text-sm font-semibold text-[#14255c]">
+                  <input
+                    type="checkbox"
+                    checked={allVisibleSelected}
+                    onChange={toggleVisibleSelection}
+                    aria-label="Selecionar todos os clientes exibidos"
+                    className="h-5 w-5 accent-[#14255c]"
+                  />
+                  Selecionar todos os clientes exibidos ({visible.length})
+                </label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-sm text-slate-600">
+                    {selectedIds.length} selecionado(s)
+                  </span>
+                  {selectedIds.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setSelectedIds([])}
+                      className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-semibold text-[#14255c] disabled:opacity-50"
+                    >
+                      Limpar seleção
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy || selectedIds.length === 0}
+                    onClick={() => void deleteSelectedCustomers()}
+                    className="min-h-10 rounded-lg bg-red-700 px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Excluir selecionados
+                  </button>
+                </div>
+              </div>
+            )}
             <ul className="mt-5 grid gap-3">
               {visible.map((customer) => {
                 const cycle = customer.cards[0]?.card_cycles.find((item) => !item.redeemed_at);
@@ -174,6 +254,24 @@ function CustomersPage() {
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
+                        {role === "owner" && (
+                          <label className="mb-2 flex items-center gap-2 text-sm text-slate-700">
+                            <input
+                              type="checkbox"
+                              checked={selectedIds.includes(customer.id)}
+                              onChange={() =>
+                                setSelectedIds((current) =>
+                                  current.includes(customer.id)
+                                    ? current.filter((id) => id !== customer.id)
+                                    : [...current, customer.id],
+                                )
+                              }
+                              aria-label={`Selecionar ${customer.full_name} para exclusão`}
+                              className="h-5 w-5 accent-[#14255c]"
+                            />
+                            Selecionar para exclusão
+                          </label>
+                        )}
                         <h2 className="text-lg font-bold text-[#14255c]">{customer.full_name}</h2>
                         <p className="text-sm text-slate-600">{customer.phone_e164}</p>
                         <p className="mt-2 text-sm">
