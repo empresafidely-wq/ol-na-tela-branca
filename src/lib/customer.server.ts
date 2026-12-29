@@ -2,7 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { customerServerConfigured, customerServiceKey } from "@/lib/customer-config";
+import {
+  customerServerConfigured,
+  customerServiceKey,
+  requestLimitKey,
+} from "@/lib/customer-config";
 import { normalizeCustomerPhone } from "@/lib/customer-phone";
 
 type JsonObject = Record<string, unknown>;
@@ -80,7 +84,7 @@ async function consumeLimit(
 ) {
   const request = getRequest();
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  const keyHash = await hash(`${scope === "customer-ip" || scope === "recovery-ip" ? ip : value}`);
+  const keyHash = await hash(requestLimitKey(scope, ip, value));
   const { data, error } = await client.rpc("consume_request_limit", {
     p_scope: scope,
     p_key_hash: keyHash,

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { customerServerConfigured, customerServiceKey } from "@/lib/customer-config";
+import {
+  customerServerConfigured,
+  customerServiceKey,
+  requestLimitKey,
+} from "@/lib/customer-config";
 
 describe("customer server configuration", () => {
   it("accepts the existing KEYSUP secret name without exposing it to the browser", () => {
@@ -21,5 +25,17 @@ describe("customer server configuration", () => {
 
     expect(customerServerConfigured(env)).toBe(false);
     expect(customerServiceKey(env)).toBeUndefined();
+  });
+
+  it("opens a fresh signup limit window without changing recovery counters", () => {
+    expect(requestLimitKey("customer-ip", "203.0.113.4", "+5511999999999")).toBe(
+      "customer-signup-v2:203.0.113.4",
+    );
+    expect(requestLimitKey("customer-phone", "203.0.113.4", "+5511999999999")).toBe(
+      "customer-signup-v2:+5511999999999",
+    );
+    expect(requestLimitKey("recovery-phone", "203.0.113.4", "+5511999999999")).toBe(
+      "+5511999999999",
+    );
   });
 });
