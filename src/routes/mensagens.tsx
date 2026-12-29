@@ -21,6 +21,7 @@ type MessageCustomer = MessageCustomerState & {
   phone: string;
   rewardName: string;
   acceptedPromotions: boolean;
+  isDemo?: boolean;
 };
 type Segment =
   | "all"
@@ -82,6 +83,252 @@ const RECOVERY_SEGMENT_BY_TEMPLATE: Partial<Record<string, Segment>> = {
   "miss-you-60": "miss-you-60",
   "miss-you-90": "miss-you-90",
 };
+const DEMO_CUSTOMERS: MessageCustomer[] = [
+  {
+    id: "demo-01",
+    fullName: "Ana Costa",
+    phone: "",
+    rewardName: "corte grátis",
+    acceptedPromotions: true,
+    stampBalance: 2,
+    stampsRequired: 5,
+    rewardReady: false,
+    lastStampAt: daysAgo(0),
+    isDemo: true,
+  },
+  {
+    id: "demo-02",
+    fullName: "Bruno Lima",
+    phone: "",
+    rewardName: "barba grátis",
+    acceptedPromotions: false,
+    stampBalance: 3,
+    stampsRequired: 5,
+    rewardReady: false,
+    lastStampAt: daysAgo(1),
+    isDemo: true,
+  },
+  {
+    id: "demo-03",
+    fullName: "Camila Rocha",
+    phone: "",
+    rewardName: "corte grátis",
+    acceptedPromotions: true,
+    stampBalance: 1,
+    stampsRequired: 5,
+    rewardReady: false,
+    lastStampAt: daysAgo(0),
+    isDemo: true,
+  },
+  {
+    id: "demo-04",
+    fullName: "Diego Alves",
+    phone: "",
+    rewardName: "corte + barba",
+    acceptedPromotions: false,
+    stampBalance: 4,
+    stampsRequired: 5,
+    rewardReady: false,
+    lastStampAt: daysAgo(3),
+    isDemo: true,
+  },
+  {
+    id: "demo-05",
+    fullName: "Elisa Martins",
+    phone: "",
+    rewardName: "hidratação",
+    acceptedPromotions: true,
+    stampBalance: 7,
+    stampsRequired: 8,
+    rewardReady: false,
+    lastStampAt: daysAgo(12),
+    isDemo: true,
+  },
+  {
+    id: "demo-06",
+    fullName: "Felipe Santos",
+    phone: "",
+    rewardName: "corte grátis",
+    acceptedPromotions: false,
+    stampBalance: 5,
+    stampsRequired: 5,
+    rewardReady: true,
+    lastStampAt: daysAgo(2),
+    isDemo: true,
+  },
+  {
+    id: "demo-07",
+    fullName: "Giovana Souza",
+    phone: "",
+    rewardName: "barba grátis",
+    acceptedPromotions: true,
+    stampBalance: 8,
+    stampsRequired: 8,
+    rewardReady: true,
+    lastStampAt: daysAgo(4),
+    isDemo: true,
+  },
+  {
+    id: "demo-08",
+    fullName: "Heitor Oliveira",
+    phone: "",
+    rewardName: "corte grátis",
+    acceptedPromotions: false,
+    stampBalance: 2,
+    stampsRequired: 5,
+    rewardReady: false,
+    lastStampAt: daysAgo(32),
+    isDemo: true,
+  },
+  {
+    id: "demo-09",
+    fullName: "Isabela Ferreira",
+    phone: "",
+    rewardName: "barba grátis",
+    acceptedPromotions: true,
+    stampBalance: 1,
+    stampsRequired: 5,
+    rewardReady: false,
+    lastStampAt: daysAgo(38),
+    isDemo: true,
+  },
+  {
+    id: "demo-10",
+    fullName: "João Pedro",
+    phone: "",
+    rewardName: "corte + barba",
+    acceptedPromotions: false,
+    stampBalance: 4,
+    stampsRequired: 5,
+    rewardReady: false,
+    lastStampAt: daysAgo(55),
+    isDemo: true,
+  },
+  {
+    id: "demo-11",
+    fullName: "Karla Mendes",
+    phone: "",
+    rewardName: "corte grátis",
+    acceptedPromotions: true,
+    stampBalance: 2,
+    stampsRequired: 5,
+    rewardReady: false,
+    lastStampAt: daysAgo(60),
+    isDemo: true,
+  },
+  {
+    id: "demo-12",
+    fullName: "Lucas Ribeiro",
+    phone: "",
+    rewardName: "barba grátis",
+    acceptedPromotions: false,
+    stampBalance: 3,
+    stampsRequired: 5,
+    rewardReady: false,
+    lastStampAt: daysAgo(68),
+    isDemo: true,
+  },
+  {
+    id: "demo-13",
+    fullName: "Marina Cardoso",
+    phone: "",
+    rewardName: "corte grátis",
+    acceptedPromotions: true,
+    stampBalance: 0,
+    stampsRequired: 5,
+    rewardReady: false,
+    lastStampAt: daysAgo(82),
+    isDemo: true,
+  },
+  {
+    id: "demo-14",
+    fullName: "Nicolas Gomes",
+    phone: "",
+    rewardName: "corte + barba",
+    acceptedPromotions: false,
+    stampBalance: 1,
+    stampsRequired: 5,
+    rewardReady: false,
+    lastStampAt: daysAgo(90),
+    isDemo: true,
+  },
+  {
+    id: "demo-15",
+    fullName: "Olívia Barros",
+    phone: "",
+    rewardName: "hidratação",
+    acceptedPromotions: true,
+    stampBalance: 3,
+    stampsRequired: 8,
+    rewardReady: false,
+    lastStampAt: daysAgo(115),
+    isDemo: true,
+  },
+  {
+    id: "demo-16",
+    fullName: "Pedro Henrique",
+    phone: "",
+    rewardName: "corte grátis",
+    acceptedPromotions: false,
+    stampBalance: 2,
+    stampsRequired: 5,
+    rewardReady: false,
+    lastStampAt: daysAgo(180),
+    isDemo: true,
+  },
+  {
+    id: "demo-17",
+    fullName: "Rafaela Dias",
+    phone: "",
+    rewardName: "barba grátis",
+    acceptedPromotions: true,
+    stampBalance: 0,
+    stampsRequired: 5,
+    rewardReady: false,
+    lastStampAt: null,
+    isDemo: true,
+  },
+  {
+    id: "demo-18",
+    fullName: "Samuel Nunes",
+    phone: "",
+    rewardName: "corte grátis",
+    acceptedPromotions: false,
+    stampBalance: 0,
+    stampsRequired: 5,
+    rewardReady: false,
+    lastStampAt: null,
+    isDemo: true,
+  },
+  {
+    id: "demo-19",
+    fullName: "Tainá Lopes",
+    phone: "",
+    rewardName: "corte + barba",
+    acceptedPromotions: true,
+    stampBalance: 3,
+    stampsRequired: 5,
+    rewardReady: false,
+    lastStampAt: daysAgo(20),
+    isDemo: true,
+  },
+  {
+    id: "demo-20",
+    fullName: "Vitor Araújo",
+    phone: "",
+    rewardName: "corte grátis",
+    acceptedPromotions: false,
+    stampBalance: 1,
+    stampsRequired: 5,
+    rewardReady: false,
+    lastStampAt: daysAgo(15),
+    isDemo: true,
+  },
+];
+
+function daysAgo(days: number) {
+  return new Date(Date.now() - days * 86_400_000).toISOString();
+}
 
 function MessageEditorPage() {
   const { store, loading, error } = useStoreAccess();
@@ -97,6 +344,8 @@ function MessageEditorPage() {
   const [templateCategory, setTemplateCategory] = useState<MessageCategory>("service");
   const [notice, setNotice] = useState("");
   const [sentMessages, setSentMessages] = useState<Record<string, string>>({});
+  const [demoMode, setDemoMode] = useState(false);
+  const [demoPreview, setDemoPreview] = useState<{ name: string; message: string } | null>(null);
   const [confirmingSent, setConfirmingSent] = useState(false);
   const [confirmSentError, setConfirmSentError] = useState("");
   const [sentConfirmation, setSentConfirmation] = useState<{
@@ -218,8 +467,9 @@ function MessageEditorPage() {
 
   const templates = useMemo(() => [...PRESET_TEMPLATES, ...customTemplates], [customTemplates]);
   const chosenTemplate = templates.find((template) => template.id === selectedTemplateId);
+  const visibleRows = demoMode ? DEMO_CUSTOMERS : rows;
   const segmentCustomers = (target: Segment) =>
-    rows.filter((customer) => {
+    visibleRows.filter((customer) => {
       if (target === "all") return true;
       if (target === "miss-you-30") {
         const inactiveDays = daysSince(customer.lastStampAt);
@@ -298,6 +548,10 @@ function MessageEditorPage() {
 
   async function openMessage(customer: MessageCustomer) {
     const template = templateFor(customer);
+    if (customer.isDemo) {
+      setDemoPreview({ name: customer.fullName, message: messageFor(template, customer) });
+      return;
+    }
     if (template.category === "promotion" && !customer.acceptedPromotions) {
       setNotice("Esse cliente não autorizou receber ofertas pelo WhatsApp.");
       return;
@@ -377,6 +631,40 @@ function MessageEditorPage() {
           <p className="mt-6 rounded-xl bg-white p-5">Nenhuma loja disponível.</p>
         ) : (
           <>
+            <section
+              className={`mt-5 rounded-2xl border p-4 sm:flex sm:items-center sm:justify-between sm:gap-4 ${
+                demoMode ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-white"
+              }`}
+            >
+              <div>
+                <h2 className="font-bold text-[#14255c]">
+                  {demoMode
+                    ? "Demonstração ativa · 20 clientes de exemplo"
+                    : "Quer ver como fica com clientes?"}
+                </h2>
+                <p className="mt-1 text-sm leading-5 text-slate-600">
+                  {demoMode
+                    ? "Estes dados são fictícios, não foram gravados na Barbearia Stella e não abrem o WhatsApp."
+                    : "Abra uma prévia com 20 perfis fictícios cobrindo visitas, carimbos, prêmios e faixas de recuperação."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setDemoMode((current) => !current);
+                  setSegment("all");
+                  setSelectedTemplateId("recommended");
+                  setDemoPreview(null);
+                }}
+                className={`mt-3 min-h-11 shrink-0 rounded-xl px-4 font-bold sm:mt-0 ${
+                  demoMode
+                    ? "border border-slate-300 bg-white text-[#14255c]"
+                    : "bg-[#14255c] text-white"
+                }`}
+              >
+                {demoMode ? "Voltar aos clientes reais" : "Ver os 20 exemplos"}
+              </button>
+            </section>
             <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5">
               <h2 className="text-lg font-bold text-[#14255c]">Mensagem certa para cada cliente</h2>
               <p className="mt-1 text-sm leading-6 text-slate-600">
@@ -603,7 +891,9 @@ function MessageEditorPage() {
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <p className="font-bold text-[#14255c]">{customer.fullName}</p>
-                            <p className="text-sm text-slate-600">{customer.phone}</p>
+                            <p className="text-sm text-slate-600">
+                              {customer.isDemo ? "Perfil de demonstração" : customer.phone}
+                            </p>
                             <p className="mt-2 text-xs text-slate-500">{activity}</p>
                             {customer.stampsRequired > 0 && (
                               <p className="mt-1 text-xs text-slate-500">
@@ -625,7 +915,7 @@ function MessageEditorPage() {
                                 onClick={() => void openMessage(customer)}
                                 className="min-h-11 rounded-xl bg-[#14255c] px-4 font-bold text-white"
                               >
-                                Abrir WhatsApp
+                                {customer.isDemo ? "Ver prévia da mensagem" : "Abrir WhatsApp"}
                               </button>
                             )}
                             {sentMessages[customer.id] ===
@@ -715,6 +1005,41 @@ function MessageEditorPage() {
                       className="min-h-11 rounded-xl bg-emerald-700 px-4 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {confirmingSent ? "Salvando…" : "Sim, enviei"}
+                    </button>
+                  </div>
+                </section>
+              </div>
+            )}
+            {demoPreview && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+                role="presentation"
+                onMouseDown={(event) => {
+                  if (event.target === event.currentTarget) setDemoPreview(null);
+                }}
+              >
+                <section
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="demo-preview-title"
+                  className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+                >
+                  <h2 id="demo-preview-title" className="text-xl font-bold text-[#14255c]">
+                    Prévia para {demoPreview.name}
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">
+                    Exemplo fictício. Nada será enviado e nenhum histórico será alterado.
+                  </p>
+                  <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-700">
+                    {demoPreview.message}
+                  </p>
+                  <div className="mt-5 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setDemoPreview(null)}
+                      className="min-h-11 rounded-xl bg-[#14255c] px-4 font-bold text-white"
+                    >
+                      Fechar prévia
                     </button>
                   </div>
                 </section>
