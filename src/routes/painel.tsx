@@ -28,6 +28,14 @@ function DashboardPage() {
   const [notice, setNotice] = useState("");
   const [busyId, setBusyId] = useState("");
   const [search, setSearch] = useState("");
+  const [showCreateCard, setShowCreateCard] = useState(false);
+  const [newCustomerName, setNewCustomerName] = useState("");
+  const [newCustomerPhone, setNewCustomerPhone] = useState("");
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [shareUrl, setShareUrl] = useState("");
+  const [sharePhone, setSharePhone] = useState("");
+  const [shareName, setShareName] = useState("");
+  const [creatingCard, setCreatingCard] = useState(false);
   const [results, setResults] = useState<
     { cardId: string; customer: string; balance: number; required: number }[]
   >([]);
@@ -222,6 +230,63 @@ function DashboardPage() {
     await refresh();
   }
 
+  async function createCustomerCard(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!store || role !== "owner" || !privacyAccepted) return;
+    setCreatingCard(true);
+    setNotice("");
+    setShareUrl("");
+    setShareName(newCustomerName.trim());
+    const digits = newCustomerPhone.replace(/\D/g, "");
+    const phoneE164 = newCustomerPhone.trim().startsWith("+")
+      ? `+${digits}`
+      : `+${digits.startsWith("55") ? digits : `55${digits}`}`;
+    const { data: customerId, error: createError } = await appSupabase.rpc(
+      "staff_create_customer",
+      {
+        p_store_id: store.id,
+        p_full_name: newCustomerName.trim(),
+        p_phone_e164: phoneE164,
+        p_privacy_version: "2026-12-29",
+        p_promotions_opt_in: false,
+      },
+    );
+    if (createError || !customerId) {
+      setCreatingCard(false);
+      setNotice(createError?.message ?? "Não foi possível criar o cartão.");
+      return;
+    }
+    const { data: token, error: linkError } = await appSupabase.rpc("staff_create_personal_link", {
+      p_customer_id: customerId,
+    });
+    setCreatingCard(false);
+    setNewCustomerName("");
+    setNewCustomerPhone("");
+    setPrivacyAccepted(false);
+    setShowCreateCard(false);
+    if (linkError || !token) {
+      setNotice(
+        `Cartão criado, mas não foi possível gerar o acesso: ${linkError?.message ?? "tente novamente"}`,
+      );
+    } else {
+      setShareUrl(`${window.location.origin}/acesso/${token}`);
+      setSharePhone(phoneE164);
+      setNotice("Cartão criado. Abra o WhatsApp para entregar o acesso ao cliente.");
+    }
+    await refresh();
+  }
+
+  function openCustomerWhatsApp() {
+    if (!shareUrl || !sharePhone) return;
+    const firstName = shareName.split(/\s+/)[0] || "Olá";
+    const message = `${firstName}, aqui está seu cartão fidelidade: ${shareUrl}`;
+    window.open(
+      `https://wa.me/${sharePhone.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  }
+
   return (
     <PanelFrame title="Início" storeName={store?.name}>
       <PanelState loading={loading} error={error}>
@@ -250,6 +315,86 @@ function DashboardPage() {
                 </article>
               ))}
             </section>
+            {role === "owner" && (
+              <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl font-bold text-[#14255c]">Novo cartão fidelidade</h2>
+                    <p className="mt-1 text-sm text-slate-600">
+                      Cadastre o cliente e entregue o acesso pelo WhatsApp.
+                    </p>
+                  </div>
+                  {!showCreateCard && (
+                    <button
+                      onClick={() => setShowCreateCard(true)}
+                      className="min-h-11 rounded-xl bg-[#ff5c26] px-5 font-bold text-white"
+                    >
+                      Criar cartão
+                    </button>
+                  )}
+                </div>
+                {showCreateCard && (
+                  <form onSubmit={createCustomerCard} className="mt-5 grid gap-3 sm:max-w-xl">
+                    <label className="text-sm font-semibold text-[#14255c]">
+                      Nome do cliente
+                      <input
+                        required
+                        minLength={2}
+                        maxLength={120}
+                        value={newCustomerName}
+                        onChange={(event) => setNewCustomerName(event.target.value)}
+                        className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3"
+                      />
+                    </label>
+                    <label className="text-sm font-semibold text-[#14255c]">
+                      WhatsApp com DDD
+                      <input
+                        required
+                        type="tel"
+                        autoComplete="tel"
+                        value={newCustomerPhone}
+                        onChange={(event) => setNewCustomerPhone(event.target.value)}
+                        placeholder="(11) 99999-9999"
+                        className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3"
+                      />
+                    </label>
+                    <label className="flex items-start gap-2 text-sm leading-5 text-slate-700">
+                      <input
+                        required
+                        type="checkbox"
+                        checked={privacyAccepted}
+                        onChange={(event) => setPrivacyAccepted(event.target.checked)}
+                        className="mt-1 size-4 accent-[#14255c]"
+                      />
+                      O cliente confirmou que aceita a política de privacidade.
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        disabled={creatingCard}
+                        className="min-h-11 rounded-xl bg-[#14255c] px-5 font-bold text-white disabled:opacity-60"
+                      >
+                        {creatingCard ? "Criando…" : "Criar cartão"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowCreateCard(false)}
+                        className="min-h-11 rounded-xl border border-slate-300 px-4 font-semibold"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </form>
+                )}
+                {shareUrl && (
+                  <button
+                    onClick={openCustomerWhatsApp}
+                    className="mt-4 min-h-11 rounded-xl border border-slate-300 px-4 font-semibold text-[#14255c]"
+                  >
+                    Abrir WhatsApp para entregar o acesso
+                  </button>
+                )}
+              </section>
+            )}
             <section className="mt-6 grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex items-center justify-between gap-3">

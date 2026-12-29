@@ -3,12 +3,12 @@
 ## Projeto Supabase existente
 
 1. Abra o projeto já conectado, com referência `fwyyvumycwfltuozezsi`.
-2. Confira o histórico de migrations e aplique, nessa ordem, somente as que ainda não constam como aplicadas: `20261229000100_carimbou_base.sql`, `20261229000200_customer_stamps.sql` e `20261229000300_access_and_operations.sql`.
+2. Confira o histórico de migrations e aplique, nessa ordem, somente as que ainda não constam como aplicadas: `20261229000100_carimbou_base.sql`, `20261229000200_customer_stamps.sql`, `20261229000300_access_and_operations.sql` e `20261229000400_authenticated_table_access.sql`.
 3. Confirme RLS nas tabelas e teste com contas separadas de dono e atendente.
-4. Configure Auth para enviar códigos de entrada por e-mail. Convites de atendentes também dependem do envio de e-mail do Supabase.
+4. Para criar acesso sem confirmação por e-mail, abra **Authentication → Sign In / Providers → Email** e desligue **Confirm email**. Isso reduz a verificação de novos cadastros; mantenha senha forte e limite de tentativas ativados. Para login por código e convites, configure o envio de e-mail do Supabase.
 5. Configure backup diário e teste uma restauração antes de usar com lojas reais. Confirme a retenção incluída no plano.
 
-As migrations acrescentam objetos e funções; não removem registros. Não rode SQL manualmente em tabelas de produção sem conferir o histórico. Nenhuma migration foi aplicada ao banco durante esta sessão.
+As migrations acrescentam objetos e funções; não removem registros. A migration `20261229000400_authenticated_table_access.sql` só concede privilégios de tabela ao papel `authenticated`; RLS continua limitando os dados por loja. A alteração equivalente já foi aplicada no projeto conectado e o painel foi verificado carregando a loja. As migrations `001` a `003` já estavam no banco.
 
 ## Segredos do servidor
 

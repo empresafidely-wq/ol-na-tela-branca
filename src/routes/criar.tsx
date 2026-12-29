@@ -28,7 +28,7 @@ function readDraft(): Draft {
     const value = window.sessionStorage.getItem(draftKey);
     if (!value) return emptyDraft;
     const draft = JSON.parse(value) as Partial<Draft>;
-    return { ...emptyDraft, ...draft, step: Math.max(0, Math.min(Number(draft.step) || 0, 3)) };
+    return { ...emptyDraft, ...draft, step: Math.max(0, Math.min(Number(draft.step) || 0, 2)) };
   } catch {
     return emptyDraft;
   }
@@ -43,8 +43,20 @@ function CreateStorePage() {
   const [reward, setReward] = useState(draft.reward);
   const [required, setRequired] = useState(draft.required);
   const [step, setStep] = useState(draft.step);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [signedIn, setSignedIn] = useState(false);
+  const [checkingAccess, setCheckingAccess] = useState(true);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    void appSupabase.auth.getUser().then(({ data }) => {
+      setSignedIn(Boolean(data.user));
+      setCheckingAccess(false);
+    });
+  }, []);
 
   useEffect(() => {
     window.sessionStorage.setItem(
@@ -69,16 +81,32 @@ function CreateStorePage() {
     setBusy(true);
     setMessage("");
     const {
-      data: { user },
-      error: authError,
+      data: { user: currentUser },
     } = await appSupabase.auth.getUser();
-    if (authError || !user) {
-      setBusy(false);
-      setMessage(
-        "Entre com seu e-mail. Seus dados ficam guardados neste navegador e você volta para concluir.",
-      );
-      return;
+    if (!currentUser) {
+      const normalizedEmail = email.trim().toLowerCase();
+      let access = await appSupabase.auth.signUp({ email: normalizedEmail, password });
+      if (access.error && /already registered|already exists/i.test(access.error.message)) {
+        access = await appSupabase.auth.signInWithPassword({
+          email: normalizedEmail,
+          password,
+        });
+      }
+      if (access.error) {
+        setBusy(false);
+        setMessage(errorMessage(access.error));
+        return;
+      }
+      if (!access.data.session) {
+        setBusy(false);
+        setMessage(
+          "O Supabase ainda está exigindo confirmação por e-mail. Confira a configuração de login e tente novamente.",
+        );
+        return;
+      }
+      setSignedIn(true);
     }
+    const params = new URLSearchParams(window.location.search);
     const { error } = await appSupabase.rpc("create_store", {
       p_name: name.trim(),
       p_slug: slugify(name),
@@ -86,6 +114,10 @@ function CreateStorePage() {
       p_reward_name: reward.trim(),
       p_stamps_required: Number(required),
       p_brand_color: color,
+      p_utm_source: params.get("utm_source"),
+      p_utm_medium: params.get("utm_medium"),
+      p_utm_campaign: params.get("utm_campaign"),
+      p_utm_content: params.get("utm_content"),
     });
     setBusy(false);
     if (error) {
@@ -106,20 +138,25 @@ function CreateStorePage() {
         <Link to="/" className="text-xl font-extrabold text-[#14255c]">
           Carimbou<span className="text-[#ff5c26]">.</span>
         </Link>
-        <div className="mt-7 h-2 overflow-hidden rounded-full bg-slate-200">
+        <p className="mt-7 text-sm font-bold uppercase tracking-wide text-[#ff5c26]">Só 3 passos</p>
+        <h1 className="mt-2 text-3xl font-extrabold text-[#14255c] sm:text-4xl">
+          Crie seu cartão fidelidade
+        </h1>
+        <p className="mt-2 text-slate-600">Monte o programa e ative sua loja agora.</p>
+        <div className="mt-6 h-2 overflow-hidden rounded-full bg-slate-200">
           <div
             className="h-full rounded-full bg-[#ff5c26] transition-all"
-            style={{ width: `${(step + 1) * 25}%` }}
+            style={{ width: `${((step + 1) / 3) * 100}%` }}
           />
         </div>
-        <p className="mt-3 text-sm font-semibold text-slate-500">Passo {step + 1} de 4</p>
+        <p className="mt-3 text-sm font-semibold text-slate-500">Passo {step + 1} de 3</p>
         <form
           onSubmit={
-            step === 3
+            step === 2
               ? activate
               : (event) => {
                   event.preventDefault();
-                  setStep((current) => Math.min(current + 1, 3));
+                  setStep((current) => Math.min(current + 1, 2));
                 }
           }
           className="mt-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9"
@@ -145,8 +182,8 @@ function CreateStorePage() {
           )}
           {step === 1 && (
             <>
-              <h1 className="text-3xl font-bold text-[#14255c]">Personalize a loja</h1>
-              <p className="mt-2 text-slate-600">Você pode mudar isso depois.</p>
+              <h2 className="text-3xl font-bold text-[#14255c]">Monte seu cartão</h2>
+              <p className="mt-2 text-slate-600">Escolha o prêmio e a meta para seus clientes.</p>
               <label className="mt-7 block text-sm font-semibold">
                 Tipo de negócio
                 <select
@@ -161,25 +198,6 @@ function CreateStorePage() {
                 </select>
               </label>
               <label className="mt-5 block text-sm font-semibold">
-                Cor do cartão
-                <div className="mt-2 flex min-h-12 items-center gap-3 rounded-xl border border-slate-300 px-3">
-                  <input
-                    aria-label="Cor do cartão"
-                    type="color"
-                    value={color}
-                    onChange={(e) => setColor(e.target.value)}
-                    className="size-9 border-0 bg-transparent"
-                  />
-                  <span>{color}</span>
-                </div>
-              </label>
-            </>
-          )}
-          {step === 2 && (
-            <>
-              <h1 className="text-3xl font-bold text-[#14255c]">Qual prêmio seu cliente ganha?</h1>
-              <p className="mt-2 text-slate-600">Defina a meta para completar o cartão.</p>
-              <label className="mt-7 block text-sm font-semibold">
                 Prêmio
                 <input
                   required
@@ -212,28 +230,86 @@ function CreateStorePage() {
                   ))}
                 </div>
               </fieldset>
+              <label className="mt-5 block text-sm font-semibold">
+                Cor do cartão
+                <div className="mt-2 flex min-h-12 items-center gap-3 rounded-xl border border-slate-300 px-3">
+                  <input
+                    aria-label="Cor do cartão"
+                    type="color"
+                    value={color}
+                    onChange={(e) => setColor(e.target.value)}
+                    className="size-9 border-0 bg-transparent"
+                  />
+                  <span>{color}</span>
+                </div>
+              </label>
               <div className="mt-6 rounded-2xl p-5 text-white" style={{ backgroundColor: color }}>
+                <p className="text-xs font-bold tracking-widest">CARTÃO FIDELIDADE</p>
                 <p className="font-bold">{name || "Sua loja"}</p>
-                <p className="mt-2 text-sm">
-                  {reward || "Seu prêmio"} · {required} carimbos
-                </p>
+                <div className="my-4 flex flex-wrap gap-2">
+                  {Array.from({ length: Number(required) }, (_, index) => (
+                    <span
+                      key={index}
+                      className="grid size-8 place-items-center rounded-full border border-white/60 text-xs"
+                    >
+                      {index + 1}
+                    </span>
+                  ))}
+                </div>
+                <p className="text-sm">Ganhe {reward || "seu prêmio"}</p>
               </div>
             </>
           )}
-          {step === 3 && (
+          {step === 2 && (
             <>
-              <h1 className="text-3xl font-bold text-[#14255c]">Seu cartão está pronto</h1>
-              <p className="mt-2 text-slate-600">
-                Entre com seu e-mail para ativar a loja e abrir o painel.
-              </p>
+              <h2 className="text-3xl font-bold text-[#14255c]">Ative sua loja</h2>
+              <p className="mt-2 text-slate-600">Crie seu acesso e abra o painel em seguida.</p>
               <div className="mt-6 rounded-2xl p-5 text-white" style={{ backgroundColor: color }}>
                 <p className="font-bold">{name}</p>
                 <p className="mt-2 text-sm">
                   Prêmio: {reward} · {required} carimbos
                 </p>
               </div>
+              {!signedIn && (
+                <>
+                  <label className="mt-6 block text-sm font-semibold">
+                    E-mail
+                    <input
+                      required
+                      type="email"
+                      autoComplete="email"
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4 text-base"
+                    />
+                  </label>
+                  <label className="mt-4 block text-sm font-semibold">
+                    Senha (mínimo 8 caracteres)
+                    <input
+                      required
+                      type="password"
+                      minLength={8}
+                      autoComplete="new-password"
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4 text-base"
+                    />
+                  </label>
+                </>
+              )}
+              {signedIn && !checkingAccess && (
+                <p className="mt-5 rounded-xl bg-[#eef1fb] p-3 text-sm text-[#14255c]">
+                  Seu acesso está conectado. Ao ativar, a loja será criada nesta conta.
+                </p>
+              )}
               <label className="mt-6 flex items-start gap-3 text-sm leading-6">
-                <input required type="checkbox" className="mt-1 size-5 accent-[#14255c]" />
+                <input
+                  required
+                  type="checkbox"
+                  checked={termsAccepted}
+                  onChange={(event) => setTermsAccepted(event.target.checked)}
+                  className="mt-1 size-5 accent-[#14255c]"
+                />
                 Li e aceito os termos de uso e a política de privacidade.
               </label>
               <p className="mt-4 text-sm text-slate-500">
@@ -247,11 +323,6 @@ function CreateStorePage() {
               className="mt-5 rounded-xl bg-[#fff0ea] p-3 text-sm leading-6 text-[#7f2a0d]"
             >
               {message}
-              {message.includes("Entre com seu e-mail") && (
-                <Link to="/entrar" className="ml-1 font-bold underline">
-                  Entrar agora
-                </Link>
-              )}
             </p>
           )}
           <div className="mt-8 flex gap-3">
@@ -265,10 +336,10 @@ function CreateStorePage() {
               </button>
             )}
             <button
-              disabled={busy}
+              disabled={busy || (step === 2 && checkingAccess)}
               className="min-h-12 flex-1 rounded-xl bg-[#ff5c26] px-5 font-bold text-white disabled:opacity-60"
             >
-              {busy ? "Ativando…" : step === 3 ? "Ativar meu cartão" : "Continuar"}
+              {busy ? "Ativando…" : step === 2 ? "Criar acesso e ativar" : "Continuar"}
             </button>
           </div>
         </form>
