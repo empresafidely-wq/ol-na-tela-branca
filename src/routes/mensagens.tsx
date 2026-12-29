@@ -1,47 +1,64 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { appSupabase } from "@/lib/supabase-app";
 import { PanelFrame, PanelState } from "@/components/panel-nav";
 import { useStoreAccess } from "@/hooks/use-store-access";
+import {
+  daysSince,
+  PRESET_TEMPLATES,
+  recommendationFor,
+  renderMessage,
+  type MessageCategory,
+  type MessageCustomerState,
+  type MessageTemplate,
+} from "@/lib/message-templates";
+import { appSupabase } from "@/lib/supabase-app";
 
 export const Route = createFileRoute("/mensagens")({ component: MessagesPage });
-type MessageType = "miss-you" | "one-left" | "reward-ready" | "promotion";
-type MessageCustomer = {
+
+type MessageCustomer = MessageCustomerState & {
   id: string;
-  full_name: string;
-  phone_e164: string;
-  last_access_at: string | null;
-  accepted_promotions: boolean;
-  stamp_balance: number;
-  stamps_required: number;
-  reward_ready: boolean;
+  fullName: string;
+  phone: string;
+  rewardName: string;
+  acceptedPromotions: boolean;
 };
+type Segment = "all" | "check-in" | "one-left" | "reward-ready" | "miss-you" | "welcome";
+const CUSTOM_STORAGE_PREFIX = "carimbou:message-templates:";
 
-const templates: Record<MessageType, string> = {
-  "miss-you":
-    "Oi, {nome}! Estamos com saudade de te ver por aqui. Quando quiser, seu cartão continua esperando.",
-  "one-left":
-    "Oi, {nome}! Falta só um carimbo para completar seu cartão. Passe na loja quando puder.",
-  "reward-ready":
-    "Oi, {nome}! Seu prêmio já está liberado. Mostre seu cartão no balcão para retirar.",
-  promotion: "Oi, {nome}! Temos uma novidade para você. Passe na loja para saber mais.",
-};
-
-function MessagesPage() {
+function MessageEditorPage() {
   const { store, loading, error } = useStoreAccess();
   const [rows, setRows] = useState<MessageCustomer[]>([]);
-  const [template, setTemplate] = useState<MessageType>("miss-you");
+  const [loadingRows, setLoadingRows] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [customTemplates, setCustomTemplates] = useState<MessageTemplate[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState("recommended");
+  const [segment, setSegment] = useState<Segment>("all");
+  const [showEditor, setShowEditor] = useState(false);
+  const [templateName, setTemplateName] = useState("");
+  const [templateBody, setTemplateBody] = useState(PRESET_TEMPLATES[0]!.body);
+  const [templateCategory, setTemplateCategory] = useState<MessageCategory>("service");
   const [notice, setNotice] = useState("");
-  const [busyId, setBusyId] = useState("");
 
   useEffect(() => {
     if (!store) return;
+    let active = true;
+    setLoadingRows(true);
+    setLoadError("");
+    const storageKey = `${CUSTOM_STORAGE_PREFIX}${store.id}`;
+    try {
+      const saved = localStorage.getItem(storageKey);
+      const parsed = saved ? (JSON.parse(saved) as MessageTemplate[]) : [];
+      if (active && Array.isArray(parsed)) setCustomTemplates(parsed);
+    } catch {
+      if (active) setCustomTemplates([]);
+    }
+
     void (async () => {
-      const [customers, consents] = await Promise.all([
+      const [customersResult, consentsResult] = await Promise.all([
         appSupabase
           .from("customers")
           .select(
-            "id,full_name,phone_e164,last_access_at,cards!inner(card_cycles(stamp_balance,stamps_required,completed_at,redeemed_at))",
+            "id,full_name,phone_e164,cards!inner(id,card_cycles(id,stamp_balance,stamps_required,completed_at,redeemed_at,started_at,stamp_events(id,event_type,created_at,reverses_event_id)))",
           )
           .eq("store_id", store.id)
           .limit(500),
@@ -52,62 +69,179 @@ function MessagesPage() {
           .eq("consent_type", "promotions")
           .order("decided_at", { ascending: false }),
       ]);
-      const latest = new Map<string, boolean>();
-      for (const consent of consents.data ?? [])
-        if (!latest.has(consent.customer_id)) latest.set(consent.customer_id, consent.accepted);
+      if (!active) return;
+      if (customersResult.error || consentsResult.error) {
+        setLoadError("Não foi possível carregar os clientes e os últimos carimbos.");
+        setRows([]);
+        setLoadingRows(false);
+        return;
+      }
+
+      const consentByCustomer = new Map<string, boolean>();
+      for (const consent of consentsResult.data ?? [])
+        if (!consentByCustomer.has(consent.customer_id))
+          consentByCustomer.set(consent.customer_id, consent.accepted);
+
+      type StampEvent = {
+        id: string;
+        event_type: string;
+        created_at: string;
+        reverses_event_id: string | null;
+      };
+      type Cycle = {
+        stamp_balance: number;
+        stamps_required: number;
+        reward_snapshot: string;
+        completed_at: string | null;
+        redeemed_at: string | null;
+        started_at: string;
+        stamp_events?: StampEvent[];
+      };
+      type Card = { card_cycles?: Cycle[] };
+      type CustomerRow = {
+        id: string;
+        full_name: string;
+        phone_e164: string;
+        cards?: Card[];
+      };
+
+      const customers = (customersResult.data ?? []) as unknown as CustomerRow[];
       setRows(
-        (customers.data ?? []).map((row) => {
-          const card = (
-            row.cards as unknown as {
-              card_cycles: {
-                stamp_balance: number;
-                stamps_required: number;
-                completed_at: string | null;
-                redeemed_at: string | null;
-              }[];
-            }[]
-          )[0];
-          const cycle = card?.card_cycles.find((item) => !item.redeemed_at);
+        customers.map((customer) => {
+          const cards = customer.cards ?? [];
+          const cycles = cards.flatMap((card) => card.card_cycles ?? []);
+          const currentCycle = cycles
+            .filter((cycle) => !cycle.redeemed_at)
+            .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))[0];
+          const events = cycles.flatMap((cycle) => cycle.stamp_events ?? []);
+          const reversed = new Set(
+            events
+              .map((event) => event.reverses_event_id)
+              .filter((eventId): eventId is string => Boolean(eventId)),
+          );
+          const lastStampAt =
+            events
+              .filter((event) => event.event_type === "stamp" && !reversed.has(event.id))
+              .map((event) => event.created_at)
+              .sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
           return {
-            id: row.id,
-            full_name: row.full_name,
-            phone_e164: row.phone_e164,
-            last_access_at: row.last_access_at,
-            accepted_promotions: latest.get(row.id) ?? false,
-            stamp_balance: cycle?.stamp_balance ?? 0,
-            stamps_required: cycle?.stamps_required ?? 0,
-            reward_ready: Boolean(cycle?.completed_at),
+            id: customer.id,
+            fullName: customer.full_name,
+            phone: customer.phone_e164,
+            rewardName: currentCycle?.reward_snapshot ?? "seu prêmio",
+            acceptedPromotions: consentByCustomer.get(customer.id) ?? false,
+            stampBalance: currentCycle?.stamp_balance ?? 0,
+            stampsRequired: currentCycle?.stamps_required ?? 0,
+            rewardReady: Boolean(currentCycle?.completed_at),
+            lastStampAt,
           };
         }),
       );
-    })();
+      setLoadingRows(false);
+    })().catch(() => {
+      if (!active) return;
+      setLoadError("Não foi possível carregar os clientes. Atualize a página e tente novamente.");
+      setLoadingRows(false);
+    });
+
+    return () => {
+      active = false;
+    };
   }, [store]);
 
+  const templates = useMemo(() => [...PRESET_TEMPLATES, ...customTemplates], [customTemplates]);
+  const chosenTemplate = templates.find((template) => template.id === selectedTemplateId);
   const audience = useMemo(
-    () => rows.filter((row) => template !== "promotion" || row.accepted_promotions),
-    [rows, template],
+    () =>
+      rows.filter((customer) => {
+        if (chosenTemplate?.category === "promotion" && !customer.acceptedPromotions) return false;
+        if (segment === "all") return true;
+        if (segment === "miss-you") {
+          const inactiveDays = daysSince(customer.lastStampAt);
+          return inactiveDays !== null && inactiveDays >= 30;
+        }
+        return recommendationFor(customer) === segment;
+      }),
+    [chosenTemplate?.category, rows, segment],
   );
-  async function openMessage(customer: MessageCustomer) {
-    if (!store) return;
-    setBusyId(customer.id);
-    const { error: logError } = await appSupabase.rpc("staff_record_message_open", {
-      p_customer_id: customer.id,
-      p_template_key: template,
+
+  function templateFor(customer: MessageCustomer) {
+    if (selectedTemplateId !== "recommended" && chosenTemplate) return chosenTemplate;
+    if (segment === "miss-you" && (daysSince(customer.lastStampAt) ?? 0) >= 30)
+      return templates.find((template) => template.id === "miss-you") ?? PRESET_TEMPLATES[0]!;
+    const recommendedId = recommendationFor(customer);
+    return templates.find((template) => template.id === recommendedId) ?? PRESET_TEMPLATES[0]!;
+  }
+
+  function messageFor(template: MessageTemplate, customer: MessageCustomer) {
+    return renderMessage(template.body, {
+      name: customer.fullName.split(/\s+/)[0] ?? customer.fullName,
+      store: store?.name ?? "nossa loja",
+      stamps: customer.stampBalance,
+      total: customer.stampsRequired,
+      reward: customer.rewardName,
+      days: daysSince(customer.lastStampAt),
     });
-    setBusyId("");
-    if (logError) {
-      setNotice(logError.message);
+  }
+
+  function saveTemplate() {
+    const name = templateName.trim();
+    const body = templateBody.trim();
+    if (!name || !body) {
+      setNotice("Informe um nome e escreva o texto do modelo.");
       return;
     }
-    const text = templates[template].replace(
-      "{nome}",
-      customer.full_name.split(" ")[0] ?? customer.full_name,
-    );
-    const href = `https://wa.me/${customer.phone_e164.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
+    if (body.length > 1000) {
+      setNotice("O modelo pode ter até 1.000 caracteres.");
+      return;
+    }
+    const template: MessageTemplate = {
+      id: crypto.randomUUID(),
+      name,
+      body,
+      category: templateCategory,
+    };
+    const next = [...customTemplates, template];
+    setCustomTemplates(next);
+    if (store) localStorage.setItem(`${CUSTOM_STORAGE_PREFIX}${store.id}`, JSON.stringify(next));
+    setSelectedTemplateId(template.id);
+    setShowEditor(false);
+    setNotice(`Modelo “${name}” salvo neste navegador.`);
+  }
+
+  function removeTemplate(id: string) {
+    const next = customTemplates.filter((template) => template.id !== id);
+    setCustomTemplates(next);
+    if (store) localStorage.setItem(`${CUSTOM_STORAGE_PREFIX}${store.id}`, JSON.stringify(next));
+    if (selectedTemplateId === id) setSelectedTemplateId("recommended");
+    setNotice("Modelo personalizado removido deste navegador.");
+  }
+
+  async function openMessage(customer: MessageCustomer) {
+    const template = templateFor(customer);
+    if (template.category === "promotion" && !customer.acceptedPromotions) {
+      setNotice("Esse cliente não autorizou receber ofertas pelo WhatsApp.");
+      return;
+    }
+    const text = messageFor(template, customer);
+    const href = `https://wa.me/${customer.phone.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
     window.open(href, "_blank", "noopener,noreferrer");
-    setNotice(
-      "Marcamos que o WhatsApp foi aberto. O envio é feito por você e não é confirmado pelo sistema.",
-    );
+
+    if (["miss-you", "one-left", "reward-ready", "promotion"].includes(template.id)) {
+      const { error: logError } = await appSupabase.rpc("staff_record_message_open", {
+        p_customer_id: customer.id,
+        p_template_key: template.id,
+      });
+      setNotice(
+        logError
+          ? "O WhatsApp abriu com a mensagem. Não consegui registrar a abertura no histórico."
+          : "WhatsApp aberto com a mensagem pronta. Revise e toque em Enviar para falar com o cliente.",
+      );
+    } else {
+      setNotice(
+        "WhatsApp aberto com a mensagem pronta. Revise e toque em Enviar para falar com o cliente.",
+      );
+    }
   }
 
   return (
@@ -118,65 +252,239 @@ function MessagesPage() {
         ) : (
           <>
             <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5">
-              <label className="block text-sm font-semibold text-[#14255c]">
-                Modelo de mensagem
+              <h2 className="text-lg font-bold text-[#14255c]">Mensagem certa para cada cliente</h2>
+              <p className="mt-1 text-sm leading-6 text-slate-600">
+                O sistema sugere o texto pelo último carimbo. Clique para abrir o WhatsApp; o
+                lojista revisa e envia.
+              </p>
+              <label className="mt-4 block text-sm font-semibold text-[#14255c]">
+                Modelo
                 <select
-                  value={template}
-                  onChange={(event) => setTemplate(event.target.value as MessageType)}
+                  value={selectedTemplateId}
+                  onChange={(event) => setSelectedTemplateId(event.target.value)}
                   className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4"
                 >
-                  <option value="miss-you">Sentimos sua falta</option>
-                  <option value="one-left">Falta 1 carimbo</option>
-                  <option value="reward-ready">Prêmio esperando</option>
-                  <option value="promotion">Promoção — somente quem aceitou</option>
+                  <option value="recommended">Recomendação para cada cliente</option>
+                  {templates.map((template) => (
+                    <option key={template.id} value={template.id}>
+                      {template.name}
+                      {template.category === "promotion" ? " · só autorizados" : ""}
+                    </option>
+                  ))}
                 </select>
               </label>
-              <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm leading-6 text-slate-600">
-                {templates[template].replace("{nome}", "Ana")}
-              </p>
-              <p className="mt-2 text-xs text-slate-500">
-                O sistema registra somente que o WhatsApp foi aberto; você escolhe e envia a
-                mensagem.
+              {chosenTemplate && (
+                <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm leading-6 text-slate-700">
+                  {messageFor(chosenTemplate, {
+                    id: "preview",
+                    fullName: "Ana Silva",
+                    phone: "",
+                    rewardName: "um corte grátis",
+                    acceptedPromotions: true,
+                    stampBalance: 3,
+                    stampsRequired: 5,
+                    rewardReady: false,
+                    lastStampAt: new Date().toISOString(),
+                  })}
+                </p>
+              )}
+              {selectedTemplateId === "recommended" && (
+                <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
+                  O modelo muda para cada cliente: agradecimento após carimbo, falta 1 carimbo,
+                  prêmio disponível ou retorno após 30 dias.
+                </p>
+              )}
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTemplateName("");
+                    setTemplateBody(PRESET_TEMPLATES[0]!.body);
+                    setTemplateCategory("service");
+                    setShowEditor(true);
+                  }}
+                  className="min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-[#14255c]"
+                >
+                  Criar modelo
+                </button>
+                {chosenTemplate && !chosenTemplate.preset && (
+                  <button
+                    type="button"
+                    onClick={() => removeTemplate(chosenTemplate.id)}
+                    className="min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-600"
+                  >
+                    Excluir modelo selecionado
+                  </button>
+                )}
+              </div>
+              {showEditor && (
+                <div className="mt-4 rounded-xl border border-slate-200 p-4">
+                  <label className="block text-sm font-semibold text-[#14255c]">
+                    Nome do modelo
+                    <input
+                      value={templateName}
+                      onChange={(event) => setTemplateName(event.target.value)}
+                      maxLength={80}
+                      placeholder="Ex.: Cliente faz tempo que não vem"
+                      className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 px-3"
+                    />
+                  </label>
+                  <label className="mt-3 block text-sm font-semibold text-[#14255c]">
+                    Mensagem
+                    <textarea
+                      value={templateBody}
+                      onChange={(event) => setTemplateBody(event.target.value)}
+                      maxLength={1000}
+                      rows={4}
+                      className="mt-2 w-full rounded-xl border border-slate-300 p-3"
+                    />
+                  </label>
+                  <p className="mt-2 text-xs text-slate-500">
+                    Campos disponíveis: {"{nome}"}, {"{loja}"}, {"{carimbos}"}, {"{total}"},{" "}
+                    {"{premio}"} e {"{dias}"}.
+                  </p>
+                  <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={templateCategory === "promotion"}
+                      onChange={(event) =>
+                        setTemplateCategory(event.target.checked ? "promotion" : "service")
+                      }
+                      className="size-4"
+                    />
+                    É uma oferta ou mensagem promocional (só clientes autorizados)
+                  </label>
+                  <div className="mt-4 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={saveTemplate}
+                      className="min-h-10 rounded-xl bg-[#14255c] px-4 text-sm font-bold text-white"
+                    >
+                      Salvar modelo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowEditor(false)}
+                      className="min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-semibold"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              )}
+              <p className="mt-3 text-xs text-slate-500">
+                Modelos personalizados ficam salvos neste navegador. As mensagens não são enviadas
+                automaticamente.
               </p>
             </section>
+
+            <label className="mt-5 block text-sm font-semibold text-[#14255c]">
+              Mostrar clientes
+              <select
+                value={segment}
+                onChange={(event) => setSegment(event.target.value as Segment)}
+                className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4"
+              >
+                <option value="all">Todos os clientes</option>
+                <option value="check-in">Carimbo recente</option>
+                <option value="one-left">Falta 1 carimbo</option>
+                <option value="reward-ready">Prêmio disponível</option>
+                <option value="miss-you">Sem carimbo há 30 dias ou mais</option>
+                <option value="welcome">Sem carimbos registrados</option>
+              </select>
+            </label>
+
             {notice && (
               <p role="status" className="mt-4 rounded-xl bg-[#eef1fb] p-3 text-sm text-[#14255c]">
                 {notice}
               </p>
             )}
-            <ul className="mt-5 grid gap-3">
-              {audience.map((customer) => (
-                <li
-                  key={customer.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4"
-                >
-                  <div>
-                    <p className="font-bold text-[#14255c]">{customer.full_name}</p>
-                    <p className="text-sm text-slate-600">
-                      {customer.phone_e164}
-                      {template === "promotion" && " · aceitou promoções"}
-                    </p>
-                  </div>
-                  <button
-                    disabled={busyId === customer.id}
-                    onClick={() => void openMessage(customer)}
-                    className="min-h-11 rounded-xl bg-[#14255c] px-4 font-bold text-white"
-                  >
-                    Abrir WhatsApp
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {audience.length === 0 && (
-              <p className="mt-5 rounded-2xl bg-white p-5 text-slate-600">
-                {template === "promotion"
-                  ? "Nenhum cliente aceitou promoções."
-                  : "Ainda não há clientes nesta loja."}
+            {loadError && (
+              <p role="alert" className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                {loadError}
               </p>
+            )}
+            {loadingRows ? (
+              <p className="mt-5 rounded-xl bg-white p-5 text-slate-600">Carregando clientes…</p>
+            ) : (
+              <>
+                <p className="mt-4 text-sm text-slate-600">{audience.length} cliente(s)</p>
+                <ul className="mt-3 grid gap-3">
+                  {audience.map((customer) => {
+                    const recommendedId = recommendationFor(customer);
+                    const recommended =
+                      templates.find((template) => template.id === recommendedId) ??
+                      PRESET_TEMPLATES[0]!;
+                    const actual = templateFor(customer);
+                    const age = daysSince(customer.lastStampAt);
+                    const activity =
+                      age === null
+                        ? "Nenhum carimbo registrado"
+                        : age === 0
+                          ? "Último carimbo hoje"
+                          : age === 1
+                            ? "Último carimbo ontem"
+                            : `Último carimbo há ${age} dias`;
+                    return (
+                      <li
+                        key={customer.id}
+                        className="rounded-2xl border border-slate-200 bg-white p-4"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <p className="font-bold text-[#14255c]">{customer.fullName}</p>
+                            <p className="text-sm text-slate-600">{customer.phone}</p>
+                            <p className="mt-2 text-xs text-slate-500">{activity}</p>
+                            {customer.stampsRequired > 0 && (
+                              <p className="mt-1 text-xs text-slate-500">
+                                {customer.stampBalance}/{customer.stampsRequired} carimbos
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex flex-col items-start gap-2 sm:items-end">
+                            <span className="rounded-full bg-[#eef1fb] px-3 py-1 text-xs font-semibold text-[#14255c]">
+                              {selectedTemplateId === "recommended"
+                                ? recommended.name
+                                : actual.name}
+                            </span>
+                            {actual.category === "promotion" && !customer.acceptedPromotions ? (
+                              <span className="text-xs text-slate-500">
+                                Sem autorização para ofertas
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => void openMessage(customer)}
+                                className="min-h-11 rounded-xl bg-[#14255c] px-4 font-bold text-white"
+                              >
+                                Abrir WhatsApp
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm leading-6 text-slate-700">
+                          {messageFor(actual, customer)}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {audience.length === 0 && !loadError && (
+                  <p className="mt-5 rounded-2xl bg-white p-5 text-slate-600">
+                    {chosenTemplate?.category === "promotion"
+                      ? "Nenhum cliente autorizou receber ofertas pelo WhatsApp."
+                      : "Não há clientes nesta situação ainda."}
+                  </p>
+                )}
+              </>
             )}
           </>
         )}
       </PanelState>
     </PanelFrame>
   );
+}
+
+function MessagesPage() {
+  return <MessageEditorPage />;
 }

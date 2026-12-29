@@ -25,7 +25,7 @@ O QR pode ser fotografado ou compartilhado, então sozinho não prova que o clie
 
 ## WhatsApp
 
-Em Mensagens, escolha um modelo. Promoções aparecem somente para quem aceitou recebê-las. O sistema abre o WhatsApp com o texto pronto e registra que a janela foi aberta; você ainda precisa revisar e enviar por conta própria.
+Em Mensagens, escolha uma recomendação por cliente ou filtre por carimbo recente, um carimbo faltando, prêmio disponível e 30 dias sem carimbo. O último carimbo vem do histórico de eventos, não da última vez que o cliente abriu o cartão. Você também pode criar modelos com campos como `{nome}`, `{loja}`, `{carimbos}`, `{total}`, `{premio}` e `{dias}`. Modelos personalizados ficam salvos neste navegador. Promoções aparecem somente para clientes que aceitaram ofertas. O botão abre o WhatsApp com o texto pronto; revise e toque em enviar.
 
 ## Equipe
 

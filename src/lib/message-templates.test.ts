@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { daysSince, recommendationFor, renderMessage } from "@/lib/message-templates";
+
+describe("message recommendations", () => {
+  const now = Date.parse("2026-12-29T12:00:00.000Z");
+
+  it("uses the latest stamp date to identify 30-day inactivity", () => {
+    expect(daysSince("2026-11-29T12:00:00.000Z", now)).toBe(30);
+    expect(
+      recommendationFor(
+        {
+          stampBalance: 2,
+          stampsRequired: 5,
+          rewardReady: false,
+          lastStampAt: "2026-11-29T12:00:00.000Z",
+        },
+        now,
+      ),
+    ).toBe("miss-you");
+  });
+
+  it("prioritizes a ready reward and the one-stamp milestone", () => {
+    expect(
+      recommendationFor({
+        stampBalance: 5,
+        stampsRequired: 5,
+        rewardReady: true,
+        lastStampAt: null,
+      }),
+    ).toBe("reward-ready");
+    expect(
+      recommendationFor({
+        stampBalance: 4,
+        stampsRequired: 5,
+        rewardReady: false,
+        lastStampAt: null,
+      }),
+    ).toBe("one-left");
+  });
+
+  it("does not call a returning customer with an existing visit a first-time customer", () => {
+    expect(
+      recommendationFor(
+        {
+          stampBalance: 0,
+          stampsRequired: 5,
+          rewardReady: false,
+          lastStampAt: "2026-12-19T12:00:00.000Z",
+        },
+        now,
+      ),
+    ).toBe("progress");
+  });
+
+  it("fills message tokens for the selected customer", () => {
+    expect(
+      renderMessage("Oi {nome}, {carimbos}/{total} na {loja}; faltam {dias} dias.", {
+        name: "Ana",
+        store: "Loja Azul",
+        stamps: 3,
+        total: 5,
+        reward: "um corte",
+        days: 31,
+      }),
+    ).toBe("Oi Ana, 3/5 na Loja Azul; faltam 31 dias.");
+  });
+});
