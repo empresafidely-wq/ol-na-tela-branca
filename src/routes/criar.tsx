@@ -601,13 +601,6 @@ function CreateStorePage() {
 
                   {step === 4 && (
                     <div className="mt-6 space-y-4">
-                      <div className="rounded-2xl border border-white/15 bg-white/10 p-4">
-                        <p className="font-semibold text-white">{name}</p>
-                        <p className="mt-1 text-sm text-white/75">
-                          {reward} <span className="px-1 text-[#ffe078]">·</span> {required}{" "}
-                          carimbos
-                        </p>
-                      </div>
                       {!signedIn && (
                         <>
                           <label className="block text-sm font-semibold text-white">
