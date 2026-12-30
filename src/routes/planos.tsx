@@ -4,7 +4,11 @@ import { QRCodeSVG } from "qrcode.react";
 import { appSupabase } from "@/lib/supabase-app";
 import { PanelFrame, PanelState } from "@/components/panel-nav";
 import { useStoreAccess } from "@/hooks/use-store-access";
-import { createMerchantCheckout, getBillingAvailability } from "@/lib/platform.server";
+import {
+  cancelMerchantSubscription,
+  createMerchantCheckout,
+  getBillingAvailability,
+} from "@/lib/platform.server";
 import { getPlanDetails, PAID_PLANS, type PaidPlanKey } from "@/lib/plan-catalog";
 
 export const Route = createFileRoute("/planos")({ component: PlansPage });
@@ -27,7 +31,7 @@ function PlansPage() {
   const { store, loading, error } = useStoreAccess({ allowExpired: true });
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [mercadoPagoEnabled, setMercadoPagoEnabled] = useState(false);
-  const [busy, setBusy] = useState<"pix" | "card" | "">("");
+  const [busy, setBusy] = useState<"pix" | "card" | "cancel" | "">("");
   const [selectedPlan, setSelectedPlan] = useState<PaidPlanKey>("base");
   const [pix, setPix] = useState<PixDetails | null>(null);
   const [notice, setNotice] = useState("");
@@ -79,6 +83,40 @@ function PlansPage() {
     return () => window.clearInterval(timer);
   }, [pix, store]);
 
+  useEffect(() => {
+    if (!store || new URLSearchParams(window.location.search).get("pagamento") !== "retorno")
+      return;
+    let attempts = 0;
+    setNotice("Voltando do Mercado Pago. Aguardando a confirmação segura do pagamento…");
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      void appSupabase
+        .from("subscriptions")
+        .select(
+          "plan_key,status,trial_ends_at,current_period_ends_at,cancel_at_period_end,payment_method",
+        )
+        .eq("store_id", store.id)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (!data) return;
+          setSubscription(data as Subscription);
+          const isActive =
+            data.status === "active" &&
+            (!data.current_period_ends_at || Date.parse(data.current_period_ends_at) > Date.now());
+          if (isActive) {
+            window.clearInterval(timer);
+            setNotice("Pagamento confirmado. O plano da loja está ativo.");
+          } else if (attempts >= 24) {
+            window.clearInterval(timer);
+            setNotice(
+              "O Mercado Pago ainda não confirmou o pagamento. Esta tela será atualizada quando o webhook concluir; não faça outra cobrança enquanto estiver pendente.",
+            );
+          }
+        });
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [store]);
+
   async function startCheckout(method: "pix" | "card") {
     if (!store) return;
     setBusy(method);
@@ -128,6 +166,46 @@ function PlansPage() {
     setNotice("Pix gerado. O plano será liberado quando o Mercado Pago confirmar o pagamento.");
   }
 
+  async function cancelSubscription() {
+    if (!store || !subscription) return;
+    if (!window.confirm("Deseja cancelar a renovação do plano da loja?")) return;
+    setBusy("cancel");
+    setNotice("");
+    const { data: sessionData } = await appSupabase.auth.getSession();
+    const token = sessionData.session?.access_token;
+    if (!token) {
+      setBusy("");
+      setNotice("Sua sessão expirou. Entre novamente para continuar.");
+      return;
+    }
+    const result = await cancelMerchantSubscription({
+      data: { accessToken: token, storeId: store.id },
+    });
+    setBusy("");
+    if (!result.success) {
+      setNotice(result.message);
+      return;
+    }
+    setSubscription({
+      ...subscription,
+      status: result.accessUntil ? "active" : "cancelled",
+      cancel_at_period_end: Boolean(result.accessUntil),
+    });
+    setNotice(
+      result.accessUntil
+        ? `Renovação cancelada. O acesso continua até ${new Date(result.accessUntil).toLocaleDateString("pt-BR")}.`
+        : "Assinatura cancelada. Você pode escolher um plano novamente quando quiser.",
+    );
+  }
+
+  const planIsActive =
+    subscription?.status === "active" &&
+    (!subscription.current_period_ends_at ||
+      Date.parse(subscription.current_period_ends_at) > Date.now());
+  const trialIsActive =
+    subscription?.status === "trial" &&
+    Boolean(subscription.trial_ends_at && Date.parse(subscription.trial_ends_at) > Date.now());
+
   return (
     <PanelFrame title="Planos" storeName={store?.name}>
       <PanelState loading={loading} error={error}>
@@ -145,16 +223,20 @@ function PlansPage() {
                 Plano atual
               </p>
               <h2 className="mt-2 text-2xl font-extrabold text-[#14255c]">
-                {subscription?.status === "active"
+                {planIsActive
                   ? `${getPlanDetails(subscription.plan_key).name} ativo`
-                  : subscription?.status === "trial"
+                  : trialIsActive
                     ? "Teste grátis"
-                    : "Plano expirado"}
+                    : subscription?.status === "past_due"
+                      ? "Pagamento pendente"
+                      : subscription?.status === "cancelled"
+                        ? "Assinatura cancelada"
+                        : "Plano expirado"}
               </h2>
               <p className="mt-2 text-slate-600">
-                {subscription?.status === "active"
+                {planIsActive
                   ? `Sua loja pode manter até ${getPlanDetails(subscription.plan_key).maxCustomers} clientes cadastrados.`
-                  : subscription?.status === "trial" && subscription.trial_ends_at
+                  : trialIsActive && subscription.trial_ends_at
                     ? `Seu teste grátis aceita até 100 clientes e termina em ${new Date(subscription.trial_ends_at).toLocaleDateString("pt-BR")}.`
                     : "Escolha um pagamento para ativar ou renovar sua loja."}
               </p>
@@ -164,6 +246,24 @@ function PlansPage() {
                   {new Date(subscription.current_period_ends_at).toLocaleDateString("pt-BR")}
                 </p>
               )}
+              {subscription?.cancel_at_period_end && subscription.current_period_ends_at && (
+                <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+                  Renovação cancelada. O acesso permanece disponível até{" "}
+                  {new Date(subscription.current_period_ends_at).toLocaleDateString("pt-BR")}.
+                </p>
+              )}
+              {subscription?.status === "active" &&
+                subscription.payment_method === "card" &&
+                !subscription.cancel_at_period_end && (
+                  <button
+                    type="button"
+                    disabled={busy !== ""}
+                    onClick={() => void cancelSubscription()}
+                    className="mt-4 min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-[#14255c] disabled:opacity-50"
+                  >
+                    {busy === "cancel" ? "Cancelando renovação…" : "Cancelar renovação"}
+                  </button>
+                )}
               <h3 className="mt-7 text-lg font-extrabold text-[#14255c]">
                 Escolha o tamanho da sua loja
               </h3>

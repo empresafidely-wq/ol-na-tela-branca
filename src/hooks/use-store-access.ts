@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { appSupabase } from "@/lib/supabase-app";
+import { hasStoreEntitlement } from "@/lib/subscription-access";
 
 export type StoreAccess = {
   id: string;
@@ -14,6 +15,10 @@ export type StoreAccess = {
   stamp_interval_minutes: number;
   max_stamps_per_day: number;
   inactive_days: number;
+  entitled: boolean;
+  subscription_status: string | null;
+  trial_ends_at: string | null;
+  current_period_ends_at: string | null;
 };
 
 export function useStoreAccess({ allowExpired = false }: { allowExpired?: boolean } = {}) {
@@ -63,6 +68,10 @@ export function useStoreAccess({ allowExpired = false }: { allowExpired?: boolea
       .eq("user_id", user.id)
       .eq("status", "active")
       .maybeSingle();
+    let entitled = false;
+    let subscriptionStatus: string | null = null;
+    let trialEndsAt: string | null = null;
+    let currentPeriodEndsAt: string | null = null;
     if (!allowExpired) {
       const { data: subscription, error: subscriptionError } = await appSupabase
         .from("subscriptions")
@@ -70,18 +79,14 @@ export function useStoreAccess({ allowExpired = false }: { allowExpired?: boolea
         .eq("store_id", selected.id)
         .maybeSingle();
       if (!subscriptionError && subscription) {
-        const entitled =
-          (subscription.status === "trial" &&
-            Boolean(subscription.trial_ends_at) &&
-            Date.parse(subscription.trial_ends_at!) > Date.now()) ||
-          (subscription.status === "active" &&
-            (!subscription.current_period_ends_at ||
-              Date.parse(subscription.current_period_ends_at) > Date.now()));
-        if (!entitled) {
-          setLoading(false);
-          await navigate({ href: "/planos" });
-          return;
-        }
+        subscriptionStatus = subscription.status;
+        trialEndsAt = subscription.trial_ends_at;
+        currentPeriodEndsAt = subscription.current_period_ends_at;
+        entitled = hasStoreEntitlement({
+          status: subscription.status,
+          trialEndsAt: subscription.trial_ends_at,
+          currentPeriodEndsAt: subscription.current_period_ends_at,
+        });
       }
     }
     const { data: program } = await appSupabase
@@ -92,6 +97,10 @@ export function useStoreAccess({ allowExpired = false }: { allowExpired?: boolea
       .maybeSingle();
     setStore({
       ...(selected as Omit<StoreAccess, "reward_name" | "stamps_required">),
+      entitled,
+      subscription_status: subscriptionStatus,
+      trial_ends_at: trialEndsAt,
+      current_period_ends_at: currentPeriodEndsAt,
       reward_name: program?.reward_name ?? "Prêmio especial",
       stamps_required: program?.stamps_required ?? 10,
     });

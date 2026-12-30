@@ -89,7 +89,12 @@ function TeamPage() {
   }
 
   return (
-    <PanelFrame title="Equipe" storeName={store?.name}>
+    <PanelFrame
+      title="Equipe"
+      storeName={store?.name}
+      blocked={Boolean(store && !store.entitled)}
+      accessStatus={store?.subscription_status}
+    >
       <PanelState loading={loading} error={error}>
         {!store ? (
           <p className="mt-6 rounded-xl bg-white p-5">Nenhuma loja disponível.</p>

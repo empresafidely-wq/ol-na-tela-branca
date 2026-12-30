@@ -16,6 +16,7 @@ const checkoutSchema = accessSchema.extend({
   method: z.enum(["pix", "card"]),
   planKey: z.enum(["base", "pro", "business"]),
 });
+const cancelSubscriptionSchema = accessSchema.extend({ storeId: z.string().uuid() });
 
 type AdminIdentity = { id: string; email: string };
 type StoreDashboardRow = {
@@ -49,6 +50,18 @@ function serviceKey() {
     process.env["KEYSUP"] ??
     process.env["SUPABASE_SERVICE_ROLE_KEY"]
   );
+}
+
+function addOneMonth(from = new Date()) {
+  const result = new Date(from);
+  const originalDay = result.getUTCDate();
+  result.setUTCDate(1);
+  result.setUTCMonth(result.getUTCMonth() + 1);
+  const lastDayOfTargetMonth = new Date(
+    Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  result.setUTCDate(Math.min(originalDay, lastDayOfTargetMonth));
+  return result;
 }
 
 function serviceFetch(key: string): typeof fetch {
@@ -608,6 +621,78 @@ export const createMerchantCheckout = createServerFn({ method: "POST" })
     };
   });
 
+export const cancelMerchantSubscription = createServerFn({ method: "POST" })
+  .validator((data: unknown) => cancelSubscriptionSchema.parse(data))
+  .handler(async ({ data }) => {
+    const context = await clients(data.accessToken);
+    const mpToken = process.env["MERCADOPAGO_ACCESS_TOKEN"];
+    if (!context) return { success: false as const, message: "Entre novamente para continuar." };
+    if (!mpToken)
+      return { success: false as const, message: "Pagamentos ainda não estão configurados." };
+    const { data: owner } = await context.caller
+      .from("store_members")
+      .select("id")
+      .eq("store_id", data.storeId)
+      .eq("user_id", context.identity.id)
+      .eq("role", "owner")
+      .eq("status", "active")
+      .maybeSingle();
+    if (!owner)
+      return { success: false as const, message: "Somente o dono da loja pode cancelar o plano." };
+    const { data: subscription, error } = await context.admin
+      .from("subscriptions")
+      .select("status,current_period_ends_at,mercadopago_preapproval_id")
+      .eq("store_id", data.storeId)
+      .maybeSingle();
+    if (error || !subscription?.mercadopago_preapproval_id)
+      return {
+        success: false as const,
+        message: "Não encontrei uma assinatura de cartão ativa para cancelar.",
+      };
+    if (subscription.status === "cancelled")
+      return { success: true as const, accessUntil: subscription.current_period_ends_at };
+
+    const response = await fetch(
+      `https://api.mercadopago.com/preapproval/${encodeURIComponent(subscription.mercadopago_preapproval_id)}`,
+      {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${mpToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ status: "cancelled" }),
+      },
+    );
+    if (!response.ok)
+      return {
+        success: false as const,
+        message: "O Mercado Pago não confirmou o cancelamento. Seu plano continua como está.",
+      };
+
+    const hasPaidAccess = Boolean(
+      subscription.status === "active" &&
+      subscription.current_period_ends_at &&
+      Date.parse(subscription.current_period_ends_at) > Date.now(),
+    );
+    const { error: updateError } = await context.admin
+      .from("subscriptions")
+      .update({
+        status: hasPaidAccess ? "active" : "cancelled",
+        cancel_at_period_end: hasPaidAccess,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("store_id", data.storeId);
+    if (updateError)
+      return {
+        success: false as const,
+        message: "O Mercado Pago cancelou a renovação, mas não consegui atualizar o painel.",
+      };
+    return {
+      success: true as const,
+      accessUntil: hasPaidAccess ? subscription.current_period_ends_at : null,
+    };
+  });
+
 function safeEqualHex(left: string, right: string) {
   if (!/^[a-f0-9]+$/i.test(left) || !/^[a-f0-9]+$/i.test(right) || left.length !== right.length)
     return false;
@@ -675,25 +760,45 @@ export async function handleMercadoPagoWebhook(request: Request) {
       external_reference?: string;
       status?: string;
       id?: string;
-      auto_recurring?: { next_payment_date?: string };
+      auto_recurring?: {
+        next_payment_date?: string;
+        transaction_amount?: number;
+        currency_id?: string;
+      };
     };
     const externalReference = preapproval.external_reference ?? "";
     if (!externalReference) return new Response("Referência ausente", { status: 400 });
     const { data: linkedSubscription } = await admin
       .from("subscriptions")
-      .select("store_id,plan_key")
+      .select("store_id,plan_key,status,current_period_ends_at")
       .eq("mercadopago_external_reference", externalReference)
       .maybeSingle();
     const storeId = linkedSubscription?.store_id;
     if (!storeId) return new Response("Assinatura não vinculada", { status: 404 });
+    const expectedPlan = PAID_PLANS[linkedSubscription.plan_key as keyof typeof PAID_PLANS];
+    if (
+      !expectedPlan ||
+      preapproval.auto_recurring?.currency_id !== "BRL" ||
+      Math.round(Number(preapproval.auto_recurring.transaction_amount) * 100) !==
+        Math.round(expectedPlan.monthlyPrice * 100)
+    )
+      return new Response("Valor ou moeda não corresponde ao plano", { status: 400 });
+    const currentPeriodEndsAt = linkedSubscription.current_period_ends_at;
+    const stillPaidThroughPeriodEnd = Boolean(
+      linkedSubscription.status === "active" &&
+      currentPeriodEndsAt &&
+      Date.parse(currentPeriodEndsAt) > Date.now(),
+    );
     const status =
       preapproval.status === "authorized"
         ? "active"
         : preapproval.status === "cancelled"
-          ? "cancelled"
+          ? stillPaidThroughPeriodEnd
+            ? "active"
+            : "cancelled"
           : preapproval.status === "paused"
             ? "past_due"
-            : "trial";
+            : linkedSubscription.status;
     const { error } = await admin
       .from("subscriptions")
       .update({
@@ -702,7 +807,14 @@ export async function handleMercadoPagoWebhook(request: Request) {
         payment_method: "card",
         mercadopago_preapproval_id: preapproval.id ?? dataId,
         mercadopago_external_reference: externalReference,
-        current_period_ends_at: preapproval.auto_recurring?.next_payment_date ?? null,
+        current_period_ends_at:
+          preapproval.auto_recurring?.next_payment_date ??
+          (preapproval.status === "cancelled"
+            ? currentPeriodEndsAt
+            : preapproval.status === "authorized"
+              ? addOneMonth().toISOString()
+              : null),
+        cancel_at_period_end: preapproval.status === "cancelled" && stillPaidThroughPeriodEnd,
         updated_at: new Date().toISOString(),
       })
       .eq("store_id", storeId);
@@ -763,6 +875,17 @@ export async function handleMercadoPagoWebhook(request: Request) {
           : payment.status === "rejected" || payment.status === "cancelled"
             ? "rejected"
             : "pending";
+  const { data: previouslySavedPayment } = await admin
+    .from("platform_payments")
+    .select("status")
+    .eq("provider_payment_id", String(payment.id))
+    .maybeSingle();
+  const finalPaymentStatus =
+    previouslySavedPayment?.status === "approved" &&
+    paymentStatus !== "refunded" &&
+    paymentStatus !== "charged_back"
+      ? "approved"
+      : paymentStatus;
   const { error: savePaymentError } = await admin.from("platform_payments").upsert(
     {
       store_id: storeId,
@@ -773,17 +896,18 @@ export async function handleMercadoPagoWebhook(request: Request) {
       plan_key: planKey,
       currency: "BRL",
       payment_method: payment.payment_method_id === "pix" ? "pix" : "card",
-      status: paymentStatus,
+      status: finalPaymentStatus,
       paid_at:
-        paymentStatus === "approved" ? (payment.date_approved ?? new Date().toISOString()) : null,
+        finalPaymentStatus === "approved"
+          ? (payment.date_approved ?? new Date().toISOString())
+          : null,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "provider_payment_id" },
   );
   if (savePaymentError) return new Response("Falha ao gravar pagamento", { status: 500 });
-  if (paymentStatus === "approved") {
-    const nextPeriod = new Date();
-    nextPeriod.setMonth(nextPeriod.getMonth() + 1);
+  if (finalPaymentStatus === "approved") {
+    const nextPeriod = addOneMonth();
     const { error } = await admin
       .from("subscriptions")
       .update({
@@ -796,6 +920,18 @@ export async function handleMercadoPagoWebhook(request: Request) {
       })
       .eq("store_id", storeId);
     if (error) return new Response("Falha ao ativar o plano", { status: 500 });
+  } else if (finalPaymentStatus === "refunded" || finalPaymentStatus === "charged_back") {
+    const { error } = await admin
+      .from("subscriptions")
+      .update({
+        status: "past_due",
+        cancel_at_period_end: false,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("store_id", storeId)
+      .eq("status", "active")
+      .eq("payment_method", "pix");
+    if (error) return new Response("Falha ao atualizar o plano", { status: 500 });
   }
   return new Response("OK", { status: 200 });
 }

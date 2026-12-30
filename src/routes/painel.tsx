@@ -349,7 +349,12 @@ function DashboardPage() {
   }
 
   return (
-    <PanelFrame title="Início" storeName={store?.name}>
+    <PanelFrame
+      title="Início"
+      storeName={store?.name}
+      blocked={Boolean(store && !store.entitled)}
+      accessStatus={store?.subscription_status}
+    >
       <PanelState loading={loading} error={error}>
         {!store ? (
           <div className="mt-6 rounded-2xl bg-white p-6">
