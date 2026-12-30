@@ -347,14 +347,14 @@ function CreateStorePage() {
                     {step === 0
                       ? "O que você faz?"
                       : step === 1
-                        ? "Escolha o prêmio do cartão"
+                        ? "Dê nome ao seu cartão"
                         : "Seu cartão está quase pronto"}
                   </h1>
                   <p className="mt-2 text-sm leading-6 text-white/80 sm:text-base">
                     {step === 0
-                      ? "Escolha o segmento e dê um nome ao seu cartão."
+                      ? "Escolha o segmento do seu negócio para personalizar o cartão."
                       : step === 1
-                        ? "Personalize a recompensa e os carimbos no seu ritmo."
+                        ? "Agora escolha o nome, o prêmio, os carimbos e a cor."
                         : "Crie seu acesso para guardar tudo e abrir o painel."}
                   </p>
 
@@ -387,7 +387,12 @@ function CreateStorePage() {
                           );
                         })}
                       </div>
-                      <label className="mt-5 block text-sm font-semibold text-white">
+                    </div>
+                  )}
+
+                  {step === 1 && (
+                    <div className="mt-6 space-y-5">
+                      <label className="block text-sm font-semibold text-white">
                         Nome do negócio
                         <input
                           autoFocus
@@ -403,11 +408,6 @@ function CreateStorePage() {
                           Você pode mudar esse nome depois.
                         </span>
                       </label>
-                    </div>
-                  )}
-
-                  {step === 1 && (
-                    <div className="mt-6 space-y-5">
                       <label className="block text-sm font-semibold text-white">
                         Tipo de negócio
                         <span className="mt-2 flex min-h-13 items-center gap-3 rounded-2xl border border-white/25 bg-[#064b32] px-4 text-base text-white">
