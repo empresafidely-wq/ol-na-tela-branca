@@ -7,6 +7,31 @@ import { getOptionalFeatureStatus } from "@/lib/optional-config.server";
 
 export const Route = createFileRoute("/configuracoes")({ component: SettingsPage });
 
+function describeLogoUploadError(message: string) {
+  const normalized = message.toLowerCase();
+  if (
+    normalized.includes("bucket") &&
+    (normalized.includes("not found") || normalized.includes("does not exist"))
+  ) {
+    return "O armazenamento de logos ainda não existe neste Supabase. A configuração da migration de logos precisa ser aplicada ao projeto.";
+  }
+  if (
+    normalized.includes("row-level security") ||
+    normalized.includes("permission denied") ||
+    normalized.includes("unauthorized")
+  ) {
+    return "O Supabase recusou o envio por falta de permissão. Confira se a migration de logos foi aplicada e se esta conta é dona da loja.";
+  }
+  if (
+    normalized.includes("mime") ||
+    normalized.includes("content type") ||
+    normalized.includes("size limit")
+  ) {
+    return "O Supabase recusou o arquivo. Escolha PNG, JPG ou WebP com até 2 MB.";
+  }
+  return `Não foi possível enviar a logo: ${message}`;
+}
+
 function SettingsPage() {
   const { store, role, loading, error, reload } = useStoreAccess();
   const [name, setName] = useState("");
@@ -58,9 +83,7 @@ function SettingsPage() {
         .upload(path, logoFile, { upsert: true, contentType: logoFile.type, cacheControl: "3600" });
       if (uploadError) {
         setBusy(false);
-        setNotice(
-          "Não foi possível enviar a logo. Confira se a migration de identidade visual foi aplicada.",
-        );
+        setNotice(describeLogoUploadError(uploadError.message));
         return;
       }
       logoUrl = appSupabase.storage.from("store-logos").getPublicUrl(path).data.publicUrl;
