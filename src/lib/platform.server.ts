@@ -42,6 +42,16 @@ type SubscriptionRow = {
   current_period_ends_at: string | null;
   payment_method: string | null;
 };
+type StoreCustomerCountRow = { store_id: string; customer_count: number | string };
+
+function saoPauloDateKey(value: Date) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(value);
+}
 
 function supabaseUrl() {
   return process.env["SUPABASE_URL"] ?? import.meta.env.VITE_SUPABASE_URL;
@@ -173,18 +183,34 @@ export const loadAdminDashboard = createServerFn({ method: "GET" })
 
     const stores = (storesResult.data ?? []) as StoreDashboardRow[];
     const subscriptions = (subscriptionsResult.data ?? []) as SubscriptionRow[];
+    const { data: customerCountsData, error: customerCountsError } = await admin.rpc(
+      "platform_admin_store_customer_counts",
+      { p_store_ids: stores.map((store) => store.id) },
+    );
+    if (customerCountsError)
+      return {
+        authorized: true as const,
+        error: "Não foi possível carregar a quantidade de clientes por loja.",
+      };
+    const customerCounts = new Map(
+      ((customerCountsData ?? []) as StoreCustomerCountRow[]).map((row) => [
+        row.store_id,
+        Number(row.customer_count),
+      ]),
+    );
     const byStore = new Map(
       subscriptions.map((subscription) => [subscription.store_id, subscription]),
     );
-    const userEmails = new Map(
-      (allUsersResult.data?.users ?? []).map((user) => [user.id, user.email ?? ""]),
-    );
+    const authUsers = allUsersResult.data?.users ?? [];
+    const usersById = new Map(authUsers.map((user) => [user.id, user]));
+    const userEmails = new Map(authUsers.map((user) => [user.id, user.email ?? ""]));
     const userWhatsapps = new Map(
-      (allUsersResult.data?.users ?? []).map((user) => [
+      authUsers.map((user) => [
         user.id,
         typeof user.user_metadata?.["whatsapp"] === "string" ? user.user_metadata["whatsapp"] : "",
       ]),
     );
+    const todayInSaoPaulo = saoPauloDateKey(new Date());
     const activeStoreIds = stores
       .filter((store) => {
         const subscription = byStore.get(store.id);
@@ -244,6 +270,7 @@ export const loadAdminDashboard = createServerFn({ method: "GET" })
       },
       stores: stores.map((store) => {
         const subscription = byStore.get(store.id);
+        const ownerLastSignInAt = usersById.get(store.owner_id)?.last_sign_in_at ?? null;
         const trialExpired =
           subscription?.status === "trial" &&
           Boolean(subscription.trial_ends_at) &&
@@ -256,6 +283,11 @@ export const loadAdminDashboard = createServerFn({ method: "GET" })
           ...store,
           ownerEmail: userEmails.get(store.owner_id) ?? "",
           ownerWhatsApp: userWhatsapps.get(store.owner_id) ?? "",
+          ownerLastSignInAt,
+          ownerLoggedInToday: ownerLastSignInAt
+            ? saoPauloDateKey(new Date(ownerLastSignInAt)) === todayInSaoPaulo
+            : false,
+          customerCount: customerCounts.get(store.id) ?? 0,
           subscription: subscription
             ? {
                 ...subscription,
@@ -479,7 +511,8 @@ export const deletePlatformStores = createServerFn({ method: "POST" })
       if (!deleted) {
         failed.push({
           storeId,
-          message: "O banco não retornou a loja excluída. Ela pode já ter sido removida ou o ID não corresponde a uma loja acessível.",
+          message:
+            "O banco não retornou a loja excluída. Ela pode já ter sido removida ou o ID não corresponde a uma loja acessível.",
         });
         continue;
       }

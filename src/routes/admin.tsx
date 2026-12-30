@@ -34,6 +34,9 @@ type AdminDashboard = {
     owner_id: string;
     ownerEmail: string;
     ownerWhatsApp: string;
+    ownerLastSignInAt: string | null;
+    ownerLoggedInToday: boolean;
+    customerCount: number;
     created_at: string;
     subscription: {
       store_id: string;
@@ -545,6 +548,30 @@ function AdminPage() {
                             <p className="mt-1 text-xs text-slate-500">
                               Criada em {new Date(store.created_at).toLocaleDateString("pt-BR")}
                             </p>
+                            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                              <div className="rounded-xl bg-slate-50 px-3 py-2">
+                                <p className="text-xs font-semibold text-slate-500">Último login</p>
+                                <p className="mt-1 text-sm font-bold text-[#14255c]">
+                                  {store.ownerLastSignInAt
+                                    ? new Date(store.ownerLastSignInAt).toLocaleString("pt-BR")
+                                    : "Ainda não entrou"}
+                                </p>
+                                {store.ownerLoggedInToday && (
+                                  <span className="mt-1 inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
+                                    Entrou hoje
+                                  </span>
+                                )}
+                              </div>
+                              <div className="rounded-xl bg-slate-50 px-3 py-2">
+                                <p className="text-xs font-semibold text-slate-500">
+                                  Clientes cadastrados
+                                </p>
+                                <p className="mt-1 text-sm font-bold text-[#14255c]">
+                                  {store.customerCount}
+                                  {store.customerCount === 1 ? " cliente" : " clientes"}
+                                </p>
+                              </div>
+                            </div>
                           </div>
                           <span className="rounded-full bg-[#eef1fb] px-3 py-1 text-xs font-bold text-[#14255c]">
                             {store.subscription?.status ?? "sem plano"}
