@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { QRCodeSVG } from "qrcode.react";
-import { Gift, Star } from "lucide-react";
+import { Gift } from "lucide-react";
 import { appSupabase } from "@/lib/supabase-app";
 import { normalizeCustomerPhone } from "@/lib/customer-phone";
 import { PanelFrame, PanelState } from "@/components/panel-nav";
@@ -439,10 +439,12 @@ function DashboardPage() {
                             className="size-7 drop-shadow-[0_3px_3px_rgba(0,24,16,0.5)]"
                           />
                         ) : (
-                          <Star
+                          <span
                             aria-hidden="true"
-                            className="size-7 fill-current drop-shadow-[0_3px_3px_rgba(0,24,16,0.5)]"
-                          />
+                            className="text-2xl leading-none drop-shadow-[0_3px_3px_rgba(0,24,16,0.5)]"
+                          >
+                            {segmentIcons[store.business_type] ?? "✨"}
+                          </span>
                         )}
                       </span>
                     ))}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Gift, Star } from "lucide-react";
+import { Gift } from "lucide-react";
 import { appSupabase } from "@/lib/supabase-app";
 import { PanelFrame, PanelState } from "@/components/panel-nav";
 import { useStoreAccess } from "@/hooks/use-store-access";
@@ -189,7 +189,12 @@ function SettingsPage() {
                           {index === store.stamps_required - 1 ? (
                             <Gift aria-hidden="true" className="size-7" />
                           ) : (
-                            <Star aria-hidden="true" className="size-7 fill-current" />
+                            <span
+                              aria-hidden="true"
+                              className="text-2xl leading-none drop-shadow-[0_3px_3px_rgba(0,0,0,0.35)]"
+                            >
+                              {segmentIcons[store.business_type] ?? "✨"}
+                            </span>
                           )}
                         </span>
                       ))}
