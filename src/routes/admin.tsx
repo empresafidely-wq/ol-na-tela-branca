@@ -43,12 +43,19 @@ type AdminAccessResult = {
   authorized: false;
   configured: boolean;
   reason: "configuration_or_session" | "admin_lookup_failed" | "not_authorized";
+  lookupIssue?: "invalid_key" | "table_missing" | "permission_denied" | "query_failed";
 };
 type StoreEdit = { name: string; trialDays: string };
 
 function adminAccessMessage(result: AdminAccessResult) {
   if (!result.configured)
     return "O servidor ainda não recebeu as configurações do Supabase. Confira SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY e o segredo CARIMBOU_SUPABASE_SECRET_KEY (ou KEYSUP) na publicação da Lovable.";
+  if (result.reason === "admin_lookup_failed" && result.lookupIssue === "invalid_key")
+    return "A chave privada configurada na Lovable foi recusada pelo Supabase. Atualize CARIMBOU_SUPABASE_SECRET_KEY com a chave secreta deste mesmo projeto Supabase e publique novamente.";
+  if (result.reason === "admin_lookup_failed" && result.lookupIssue === "table_missing")
+    return "O servidor conectou ao Supabase, mas não encontrou platform_admins. A tabela precisa existir no projeto Supabase usado pela publicação.";
+  if (result.reason === "admin_lookup_failed" && result.lookupIssue === "permission_denied")
+    return "A chave privada foi reconhecida, mas não tem permissão para consultar platform_admins. Configure uma chave secreta/service role do projeto Supabase.";
   if (result.reason === "admin_lookup_failed")
     return "Sua sessão foi reconhecida, mas o servidor não conseguiu consultar a lista de administradores. Confira se a chave privada do Supabase está correta e se a tabela platform_admins está disponível.";
   if (result.reason === "not_authorized")

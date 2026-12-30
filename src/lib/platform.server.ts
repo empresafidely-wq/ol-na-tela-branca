@@ -93,6 +93,7 @@ type PlatformAdminCheck =
   | {
       context: null;
       reason: "configuration_or_session" | "admin_lookup_failed" | "not_authorized";
+      lookupIssue?: "invalid_key" | "table_missing" | "permission_denied" | "query_failed";
     };
 
 async function requirePlatformAdmin(accessToken: string): Promise<PlatformAdminCheck> {
@@ -104,7 +105,17 @@ async function requirePlatformAdmin(accessToken: string): Promise<PlatformAdminC
     .eq("email", context.identity.email)
     .eq("active", true)
     .maybeSingle();
-  if (error) return { context: null, reason: "admin_lookup_failed" };
+  if (error) {
+    const message = error.message.toLowerCase();
+    const lookupIssue = message.includes("invalid api key")
+      ? "invalid_key"
+      : error.code === "42P01" || message.includes("could not find the table")
+        ? "table_missing"
+        : error.code === "42501" || error.code === "PGRST301" || error.code === "PGRST302"
+          ? "permission_denied"
+          : "query_failed";
+    return { context: null, reason: "admin_lookup_failed", lookupIssue };
+  }
   if (!data) return { context: null, reason: "not_authorized" };
   return { context };
 }
@@ -118,6 +129,7 @@ export const loadAdminDashboard = createServerFn({ method: "GET" })
         authorized: false as const,
         configured: Boolean(supabaseUrl() && publishableKey() && serviceKey()),
         reason: authorization.reason,
+        lookupIssue: authorization.lookupIssue,
       };
     const { admin, identity } = authorization.context;
     const startOfMonth = new Date();
