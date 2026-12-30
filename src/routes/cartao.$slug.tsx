@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Gift, Star } from "lucide-react";
+import { Gift } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -8,6 +8,24 @@ import {
   getCustomerCard,
   requestCustomerStamp,
 } from "@/lib/customer.server";
+
+const segmentIcons: Record<string, string> = {
+  cilios: "👁️",
+  unhas: "💅",
+  salao: "💇",
+  estetica: "🌷",
+  barbearia: "💈",
+  cafe: "☕",
+  padaria: "🧁",
+  restaurante: "🍔",
+  acai: "🍦",
+  roupas: "👕",
+  costura: "🧵",
+  pet: "🐾",
+  "lava-rapido": "🚙",
+  academia: "🏋️",
+  outro: "✨",
+};
 
 export const Route = createFileRoute("/cartao/$slug")({
   loader: ({ params }) => getCustomerCard({ data: { slug: params.slug } }),
@@ -26,7 +44,13 @@ function CustomerCardPage() {
   const [awaitingStamp, setAwaitingStamp] = useState<number | null>(null);
   const [awaitingRecoveryAccess, setAwaitingRecoveryAccess] = useState(false);
   const value = currentCard as null | {
-    store: { name: string; slug: string; brand_color: string; logo_url?: string | null };
+    store: {
+      name: string;
+      slug: string;
+      brand_color: string;
+      logo_url?: string | null;
+      business_type?: string | null;
+    };
     customer_name: string;
     qr_code: string;
     reward_name: string;
@@ -181,56 +205,80 @@ function CustomerCardPage() {
           </div>
         ) : (
           <>
-            <div
-              className="mt-7 rounded-3xl border border-white/25 p-6 text-white shadow-[0_24px_42px_-18px_rgba(14,26,56,0.55),inset_0_1px_0_rgba(255,255,255,0.32)] [transform:perspective(1100px)_rotateX(2deg)]"
-              style={{ backgroundColor: value.store.brand_color }}
-            >
-              <div className="flex items-center gap-3">
-                {value.store.logo_url ? (
-                  <img
-                    src={value.store.logo_url}
-                    alt={`Logo de ${value.store.name}`}
-                    className="size-12 rounded-2xl border border-white/25 bg-white object-cover"
-                  />
-                ) : (
-                  <span className="grid size-12 place-items-center rounded-2xl border border-white/20 bg-white/15 text-lg font-extrabold text-white">
-                    {value.store.name.slice(0, 1).toUpperCase()}
+            <div className="mx-auto mt-7 [perspective:1100px]">
+              <div
+                className="relative overflow-hidden rounded-[1.8rem] border border-white/30 p-5 text-white shadow-[0_28px_48px_-20px_rgba(0,40,26,0.55),inset_0_1px_0_rgba(255,255,255,0.35)] [transform:perspective(1100px)_rotateX(2deg)] sm:p-6"
+                style={{
+                  background: `linear-gradient(135deg, ${value.store.brand_color} 0%, color-mix(in srgb, ${value.store.brand_color} 72%, #073d2a) 62%, #064b32 100%)`,
+                }}
+              >
+                <div className="pointer-events-none absolute -right-8 -top-10 size-36 rounded-full border border-white/10 bg-white/5" />
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/[0.11] to-transparent" />
+                <div className="relative flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-white/80 bg-gradient-to-br from-[#fffef4] to-[#f1e8c9] text-2xl shadow-[0_9px_16px_-6px_rgba(0,24,16,0.55)]">
+                      {value.store.logo_url ? (
+                        <img
+                          src={value.store.logo_url}
+                          alt={`Logo de ${value.store.name}`}
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        (segmentIcons[value.store.business_type ?? ""] ??
+                        value.store.name.slice(0, 1).toUpperCase())
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-lg font-extrabold">{value.store.name}</p>
+                      <p className="text-xs text-white/75">Cartão fidelidade</p>
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-2xl font-extrabold leading-none">
+                      {value.stamp_balance}/{value.stamps_required}
+                    </p>
+                    <p className="mt-1 text-[11px] text-white/75">carimbos</p>
+                  </div>
+                </div>
+                <div
+                  className="relative mt-4 grid grid-cols-5 gap-2 rounded-2xl bg-black/15 px-3 py-3 sm:gap-2.5 sm:px-4"
+                  aria-label={`${value.stamp_balance} de ${value.stamps_required} carimbos`}
+                >
+                  {Array.from({ length: value.stamps_required }, (_, index) => (
+                    <span
+                      key={index}
+                      className={`grid aspect-square max-h-12 place-items-center rounded-full ${index < value.stamp_balance ? "-translate-y-1 bg-gradient-to-br from-[#ffe990]/30 to-[#f4b900]/10 text-[#ffd44f] drop-shadow-[0_8px_7px_rgba(0,24,16,0.55)]" : "bg-white/[0.07] text-white/35 drop-shadow-[0_6px_5px_rgba(0,24,16,0.4)]"}`}
+                    >
+                      {index === value.stamps_required - 1 ? (
+                        <Gift
+                          aria-hidden="true"
+                          className="size-7 drop-shadow-[0_3px_3px_rgba(0,24,16,0.5)]"
+                        />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="text-2xl leading-none drop-shadow-[0_3px_3px_rgba(0,24,16,0.5)]"
+                        >
+                          {segmentIcons[value.store.business_type ?? ""] ?? "✨"}
+                        </span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+                <div className="relative mt-3 flex items-end justify-between gap-3 border-t border-white/15 pt-3">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/65">
+                      Prêmio
+                    </p>
+                    <p className="mt-1 truncate text-sm font-bold sm:text-base">
+                      {value.reward_name}
+                    </p>
+                  </div>
+                  <span className="grid size-11 shrink-0 place-items-center rounded-xl border-2 border-white/80 bg-white text-[#14255c] shadow-sm">
+                    <Gift aria-hidden="true" className="size-6" />
                   </span>
-                )}
-                <div>
-                  <p className="text-xs font-semibold tracking-wide text-white/75">
-                    CARTÃO FIDELIDADE
-                  </p>
-                  <h1 className="mt-1 text-2xl font-extrabold">{value.store.name}</h1>
                 </div>
               </div>
-              <p className="mt-5 font-semibold">{value.reward_name}</p>
-              <div
-                className="mt-4 grid grid-cols-5 gap-2"
-                aria-label={`${value.stamp_balance} de ${value.stamps_required} carimbos`}
-              >
-                {Array.from({ length: value.stamps_required }, (_, index) => (
-                  <span
-                    key={index}
-                    className={`grid aspect-square place-items-center rounded-xl border border-white/20 transition-transform hover:-translate-y-1 ${index < value.stamp_balance ? "-translate-y-0.5 bg-gradient-to-b from-[#ffe98c] via-[#ffd44f] to-[#efad12] text-[#fff9d6] shadow-[0_9px_15px_-5px_rgba(8,22,48,0.55)]" : "bg-white/10 text-white/35 shadow-[0_6px_11px_-6px_rgba(0,0,0,0.6)]"}`}
-                  >
-                    {index === value.stamps_required - 1 ? (
-                      <Gift
-                        aria-hidden="true"
-                        className="size-7 drop-shadow-[0_3px_3px_rgba(0,0,0,0.35)]"
-                      />
-                    ) : (
-                      <Star
-                        aria-hidden="true"
-                        className="size-7 fill-current drop-shadow-[0_3px_3px_rgba(0,0,0,0.3)]"
-                      />
-                    )}
-                  </span>
-                ))}
-              </div>
-              <p className="mt-4 text-sm">
-                {value.stamp_balance} de {value.stamps_required} carimbos
-              </p>
             </div>
             <h2 className="mt-5 text-xl font-bold text-[#14255c]">
               Olá, {value.customer_name.split(" ")[0]}
