@@ -231,9 +231,11 @@ function CreateStorePage() {
     if (error) {
       setBusy(false);
       setMessage(
-        error.message.includes("duplicate key")
-          ? "Esse endereço de loja já está em uso. Altere o nome e tente novamente."
-          : errorMessage(error),
+        error.message.includes("owner already has a store")
+          ? "Este e-mail já está vinculado a uma loja. Entre no painel para continuar usando sua loja e escolher um plano maior."
+          : error.message.includes("duplicate key")
+            ? "Esse endereço de loja já está em uso. Altere o nome e tente novamente."
+            : errorMessage(error),
       );
       return;
     }
