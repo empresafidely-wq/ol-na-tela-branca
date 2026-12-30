@@ -116,6 +116,7 @@ function CreateStorePage() {
   const [showPassword, setShowPassword] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(true);
+  const [existingStore, setExistingStore] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -129,10 +130,21 @@ function CreateStorePage() {
   ][journeyStage];
 
   useEffect(() => {
-    void appSupabase.auth.getUser().then(({ data }) => {
-      setSignedIn(Boolean(data.user));
+    void (async () => {
+      const {
+        data: { user },
+      } = await appSupabase.auth.getUser();
+      setSignedIn(Boolean(user));
+      if (user) {
+        const { data: store } = await appSupabase
+          .from("stores")
+          .select("id")
+          .limit(1)
+          .maybeSingle();
+        setExistingStore(Boolean(store));
+      }
       setCheckingAccess(false);
-    });
+    })();
   }, []);
 
   useEffect(() => {
@@ -273,6 +285,41 @@ function CreateStorePage() {
     await new Promise((resolve) => window.setTimeout(resolve, 300));
     window.sessionStorage.removeItem(draftKey);
     await navigate({ href: "/painel" });
+  }
+
+  if (checkingAccess) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-gradient-to-br from-[#18a567] via-[#07834f] to-[#77b84f] px-4 text-white">
+        <p role="status" className="rounded-2xl bg-white/10 px-5 py-4 font-semibold">
+          Verificando se sua conta já tem uma loja…
+        </p>
+      </main>
+    );
+  }
+
+  if (existingStore) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-gradient-to-br from-[#18a567] via-[#07834f] to-[#77b84f] px-4 py-8 text-white">
+        <section className="w-full max-w-xl rounded-[2rem] border border-white/20 bg-[#087047]/80 p-6 shadow-2xl sm:p-9">
+          <BrandMark />
+          <p className="mt-6 text-sm font-bold uppercase tracking-[0.12em] text-[#ffe078]">
+            Conta já conectada
+          </p>
+          <h1 className="mt-2 text-3xl font-extrabold">Sua loja já está no Fidely.</h1>
+          <p className="mt-3 leading-7 text-white/85">
+            Esta conta já tem uma loja. Acesse o painel para continuar usando e escolher um plano
+            maior quando precisar. Cada conta pode ter uma loja.
+          </p>
+          <Link
+            to="/painel"
+            className="mt-7 inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-white to-[#edfff4] px-5 font-extrabold text-[#087047] shadow-lg transition hover:brightness-95"
+          >
+            Entrar na minha loja
+            <ArrowRight aria-hidden="true" className="size-4" />
+          </Link>
+        </section>
+      </main>
+    );
   }
 
   return (
