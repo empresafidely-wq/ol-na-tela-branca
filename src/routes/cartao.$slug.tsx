@@ -22,6 +22,7 @@ function CustomerCardPage() {
   const [notice, setNotice] = useState("");
   const [currentCard, setCurrentCard] = useState(card);
   const [awaitingStamp, setAwaitingStamp] = useState<number | null>(null);
+  const [awaitingRecoveryAccess, setAwaitingRecoveryAccess] = useState(false);
   const value = currentCard as null | {
     store: { name: string; slug: string; brand_color: string };
     customer_name: string;
@@ -32,6 +33,37 @@ function CustomerCardPage() {
     reward_ready: boolean;
     redeemed: boolean;
   };
+
+  useEffect(() => {
+    if (currentCard) return;
+    const recoveryKey = `carimbou:recovery-pending:${slug}`;
+    if (window.sessionStorage.getItem(recoveryKey) !== "true") return;
+    setAwaitingRecoveryAccess(true);
+    let active = true;
+    const refreshAfterApproval = async () => {
+      try {
+        const result = await loadCard({ data: { slug } });
+        if (!active || !result.card) return;
+        setCurrentCard(result.card);
+        setAwaitingRecoveryAccess(false);
+        window.sessionStorage.removeItem(recoveryKey);
+        setNotice("A loja liberou seu acesso. Seu cartão está atualizado.");
+      } catch {
+        // Keep waiting; retry on the interval and when the customer returns to this tab.
+      }
+    };
+    void refreshAfterApproval();
+    const timer = window.setInterval(() => void refreshAfterApproval(), 4000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refreshAfterApproval();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [currentCard, loadCard, slug]);
 
   useEffect(() => {
     if (awaitingStamp === null) return;
@@ -74,9 +106,7 @@ function CustomerCardPage() {
         setNotice(result.error);
       } else {
         setAwaitingStamp(value?.stamp_balance ?? 0);
-        setNotice(
-          "Check-in enviado. Esta tela vai atualizar assim que a loja confirmar o carimbo.",
-        );
+        setNotice("");
       }
     } catch {
       setNotice("Não foi possível enviar o pedido. Confira a internet e tente novamente.");
@@ -123,18 +153,29 @@ function CustomerCardPage() {
         ) : !value ? (
           <div className="mt-7">
             <h1 className="text-2xl font-bold text-[#14255c]">
-              Não encontramos este cartão neste aparelho
+              {awaitingRecoveryAccess
+                ? "Aguardando a liberação da loja"
+                : "Não encontramos este cartão neste aparelho"}
             </h1>
-            <p className="mt-2 text-slate-600">
-              Recupere o acesso com a loja. Seus carimbos continuam guardados.
-            </p>
-            <Link
-              to="/c/$slug"
-              params={{ slug }}
-              className="mt-5 inline-flex min-h-12 items-center rounded-xl bg-[#14255c] px-5 font-bold text-white"
-            >
-              Abrir a loja
-            </Link>
+            {awaitingRecoveryAccess ? (
+              <p role="status" aria-live="polite" className="mt-2 text-slate-600">
+                Seu pedido está com o estabelecimento. Assim que aprovarem, o cartão aparece aqui
+                automaticamente. Mantenha esta página aberta.
+              </p>
+            ) : (
+              <>
+                <p className="mt-2 text-slate-600">
+                  Recupere o acesso com a loja. Seus carimbos continuam guardados.
+                </p>
+                <Link
+                  to="/c/$slug"
+                  params={{ slug }}
+                  className="mt-5 inline-flex min-h-12 items-center rounded-xl bg-[#14255c] px-5 font-bold text-white"
+                >
+                  Abrir a loja
+                </Link>
+              </>
+            )}
           </div>
         ) : (
           <>
@@ -170,13 +211,38 @@ function CustomerCardPage() {
                 Seu prêmio está pronto. Mostre este cartão no balcão.
               </p>
             ) : (
-              <button
-                disabled={busy}
-                onClick={() => void askForStamp()}
-                className="mt-4 min-h-12 w-full rounded-xl bg-[#ff5c26] px-5 font-bold text-white disabled:opacity-50"
+              <section
+                aria-labelledby="request-stamp-title"
+                className="mt-5 rounded-2xl border-2 border-[#ff5c26]/25 bg-[#fff7f3] p-4"
               >
-                {busy ? "Enviando check-in…" : "Fazer check-in e pedir carimbo"}
-              </button>
+                <h3 id="request-stamp-title" className="text-lg font-extrabold text-[#14255c]">
+                  Veio à loja hoje?
+                </h3>
+                <p className="mt-1 text-sm leading-5 text-slate-700">
+                  Peça seu carimbo aqui. A equipe confirma no balcão e seu cartão atualiza sozinho.
+                </p>
+                <button
+                  disabled={busy || awaitingStamp !== null}
+                  onClick={() => void askForStamp()}
+                  className="mt-4 min-h-14 w-full rounded-xl bg-[#ff5c26] px-5 text-base font-extrabold text-white shadow-sm transition hover:bg-[#e64b1a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14255c] disabled:cursor-wait disabled:opacity-70"
+                >
+                  {busy
+                    ? "Enviando pedido…"
+                    : awaitingStamp !== null
+                      ? "Aguardando aprovação da loja…"
+                      : "Pedir meu carimbo agora"}
+                </button>
+                {awaitingStamp !== null && (
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    className="mt-3 text-center text-sm font-semibold text-[#14255c]"
+                  >
+                    Pedido enviado. Deixe esta tela aberta; ela mostrará o carimbo quando a loja
+                    aprovar.
+                  </p>
+                )}
+              </section>
             )}
             <div className="mt-5 rounded-xl bg-slate-50 p-4">
               <p className="text-sm text-slate-600">

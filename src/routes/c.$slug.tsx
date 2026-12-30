@@ -56,6 +56,7 @@ function CustomerEntryPage() {
         const result = await loadCustomerCard({ data: { slug } });
         if (!active || !result.card) return;
         setRecoveryPending(false);
+        window.sessionStorage.removeItem(`carimbou:recovery-pending:${slug}`);
         setNotice("A loja liberou seu cartão. Abrindo agora…");
         await navigate({ to: "/cartao/$slug", params: { slug }, replace: true });
       } catch {
@@ -142,6 +143,7 @@ function CustomerEntryPage() {
         );
       else {
         setCode(result.code);
+        window.sessionStorage.setItem(`carimbou:recovery-pending:${slug}`, "true");
         setRecoveryPending(true);
         setNotice(
           "Pedido enviado. Informe o número ao atendente. Esta tela abrirá seu cartão automaticamente quando a loja liberar o acesso.",
