@@ -34,6 +34,7 @@ function PlansPage() {
   const [busy, setBusy] = useState<"pix" | "card" | "cancel" | "">("");
   const [selectedPlan, setSelectedPlan] = useState<PaidPlanKey>("base");
   const [pix, setPix] = useState<PixDetails | null>(null);
+  const [pixModalOpen, setPixModalOpen] = useState(false);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
@@ -76,12 +77,22 @@ function PlansPage() {
           if (data.status === "active" && wasRenewed) {
             setSubscription(data as Subscription);
             setPix(null);
+            setPixModalOpen(false);
             setNotice("Pagamento confirmado. O plano da loja está ativo.");
           }
         });
     }, 5000);
     return () => window.clearInterval(timer);
   }, [pix, store]);
+
+  useEffect(() => {
+    if (!pixModalOpen || busy === "pix") return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setPixModalOpen(false);
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [busy, pixModalOpen]);
 
   useEffect(() => {
     if (!store || new URLSearchParams(window.location.search).get("pagamento") !== "retorno")
@@ -119,51 +130,59 @@ function PlansPage() {
 
   async function startCheckout(method: "pix" | "card") {
     if (!store) return;
+    if (method === "pix") {
+      setPix(null);
+      setPixModalOpen(true);
+    }
     setBusy(method);
-    setPix(null);
     setNotice("");
-    const { data: sessionData } = await appSupabase.auth.getSession();
-    const token = sessionData.session?.access_token;
-    if (!token) {
+    try {
+      const { data: sessionData } = await appSupabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) {
+        setNotice("Sua sessão expirou. Entre novamente para continuar.");
+        return;
+      }
+      const result = await createMerchantCheckout({
+        data: { accessToken: token, storeId: store.id, method, planKey: selectedPlan },
+      });
+      if (!result.success) {
+        setNotice(result.message);
+        return;
+      }
+      if (result.method === "card") {
+        window.location.assign(result.checkoutUrl);
+        return;
+      }
+      if (result.method === "updated" || result.method === "already-active") {
+        setPixModalOpen(false);
+        setNotice(
+          result.method === "updated"
+            ? `Plano ${PAID_PLANS[selectedPlan].name} atualizado. O Mercado Pago cuidará da próxima cobrança.`
+            : "Este plano já está ativo na sua loja.",
+        );
+        const { data } = await appSupabase
+          .from("subscriptions")
+          .select(
+            "plan_key,status,trial_ends_at,current_period_ends_at,cancel_at_period_end,payment_method",
+          )
+          .eq("store_id", store.id)
+          .maybeSingle();
+        if (data) setSubscription(data as Subscription);
+        return;
+      }
+      setPix({
+        qrCode: result.qrCode,
+        expiresAt: result.expiresAt,
+        ticketUrl: result.ticketUrl,
+        previousPeriodEnd: subscription?.current_period_ends_at ?? null,
+      });
+      setNotice("Pix gerado. O plano será liberado quando o Mercado Pago confirmar o pagamento.");
+    } catch {
+      setNotice("Não foi possível gerar o Pix agora. Confira sua conexão e tente novamente.");
+    } finally {
       setBusy("");
-      setNotice("Sua sessão expirou. Entre novamente para continuar.");
-      return;
     }
-    const result = await createMerchantCheckout({
-      data: { accessToken: token, storeId: store.id, method, planKey: selectedPlan },
-    });
-    setBusy("");
-    if (!result.success) {
-      setNotice(result.message);
-      return;
-    }
-    if (result.method === "card") {
-      window.location.assign(result.checkoutUrl);
-      return;
-    }
-    if (result.method === "updated" || result.method === "already-active") {
-      setNotice(
-        result.method === "updated"
-          ? `Plano ${PAID_PLANS[selectedPlan].name} atualizado. O Mercado Pago cuidará da próxima cobrança.`
-          : "Este plano já está ativo na sua loja.",
-      );
-      const { data } = await appSupabase
-        .from("subscriptions")
-        .select(
-          "plan_key,status,trial_ends_at,current_period_ends_at,cancel_at_period_end,payment_method",
-        )
-        .eq("store_id", store.id)
-        .maybeSingle();
-      if (data) setSubscription(data as Subscription);
-      return;
-    }
-    setPix({
-      qrCode: result.qrCode,
-      expiresAt: result.expiresAt,
-      ticketUrl: result.ticketUrl,
-      previousPeriodEnd: subscription?.current_period_ends_at ?? null,
-    });
-    setNotice("Pix gerado. O plano será liberado quando o Mercado Pago confirmar o pagamento.");
   }
 
   async function cancelSubscription() {
@@ -321,6 +340,15 @@ function PlansPage() {
                   {busy === "pix" ? "Gerando Pix…" : "Pagar com Pix"}
                 </button>
               </div>
+              {pix && !pixModalOpen && (
+                <button
+                  type="button"
+                  onClick={() => setPixModalOpen(true)}
+                  className="mt-3 min-h-11 w-full rounded-xl border border-[#14255c] px-4 font-bold text-[#14255c]"
+                >
+                  Ver cobrança Pix pendente
+                </button>
+              )}
               <p className="mt-3 text-xs leading-5 text-slate-500">
                 O cartão usa assinatura mensal do Mercado Pago. O Pix gera uma cobrança de renovação
                 do plano selecionado por mês, que precisa ser paga novamente a cada período. Não
@@ -328,47 +356,102 @@ function PlansPage() {
               </p>
             </section>
 
-            {pix && (
-              <section className="mt-4 max-w-3xl rounded-3xl border border-slate-200 bg-white p-6">
-                <h2 className="text-lg font-bold text-[#14255c]">Pague pelo QR Code Pix</h2>
-                <div className="mt-4 grid gap-5 sm:grid-cols-[auto_1fr] sm:items-center">
-                  <div className="mx-auto rounded-2xl border border-slate-200 p-3">
-                    <QRCodeSVG value={pix.qrCode} size={208} level="M" />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-semibold text-[#14255c]">
-                      Pix copia e cola
-                      <textarea
-                        readOnly
-                        value={pix.qrCode}
-                        rows={4}
-                        className="mt-2 w-full rounded-xl border border-slate-300 p-3 text-xs"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => void navigator.clipboard.writeText(pix.qrCode)}
-                      className="mt-3 min-h-10 rounded-xl bg-[#14255c] px-4 text-sm font-bold text-white"
+            {pixModalOpen && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-[#0c1638]/60 p-4 backdrop-blur-sm"
+                onMouseDown={(event) => {
+                  if (event.target === event.currentTarget && busy !== "pix")
+                    setPixModalOpen(false);
+                }}
+              >
+                <section
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="pix-modal-title"
+                  className="relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-8"
+                >
+                  <button
+                    type="button"
+                    aria-label="Fechar pagamento Pix"
+                    disabled={busy === "pix"}
+                    onClick={() => setPixModalOpen(false)}
+                    className="absolute right-4 top-4 grid size-10 place-items-center rounded-full text-xl text-slate-500 hover:bg-slate-100 disabled:cursor-wait disabled:opacity-40"
+                  >
+                    ×
+                  </button>
+                  <h2 id="pix-modal-title" className="pr-10 text-xl font-extrabold text-[#14255c]">
+                    {pix ? "Pague pelo QR Code Pix" : "Preparando seu Pix"}
+                  </h2>
+                  {pix ? (
+                    <div className="mt-5 grid gap-5 sm:grid-cols-[auto_1fr] sm:items-center">
+                      <div className="mx-auto rounded-2xl border border-slate-200 p-3">
+                        <QRCodeSVG value={pix.qrCode} size={208} level="M" />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-semibold text-[#14255c]">
+                          Pix copia e cola
+                          <textarea
+                            readOnly
+                            value={pix.qrCode}
+                            rows={4}
+                            className="mt-2 w-full rounded-xl border border-slate-300 p-3 text-xs"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => void navigator.clipboard.writeText(pix.qrCode)}
+                          className="mt-3 min-h-10 rounded-xl bg-[#14255c] px-4 text-sm font-bold text-white"
+                        >
+                          Copiar código Pix
+                        </button>
+                        <p className="mt-3 text-xs text-slate-500">
+                          Código válido até {new Date(pix.expiresAt).toLocaleString("pt-BR")}. Esta
+                          tela confere o status a cada 5 segundos.
+                        </p>
+                        {pix.ticketUrl && (
+                          <a
+                            href={pix.ticketUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-2 inline-block text-sm font-semibold text-[#14255c] underline"
+                          >
+                            Abrir página do pagamento
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ) : busy === "pix" ? (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="grid justify-items-center py-10 text-center"
                     >
-                      Copiar código Pix
-                    </button>
-                    <p className="mt-3 text-xs text-slate-500">
-                      Código válido até {new Date(pix.expiresAt).toLocaleString("pt-BR")}. Esta tela
-                      confere o status a cada 5 segundos.
-                    </p>
-                    {pix.ticketUrl && (
-                      <a
-                        href={pix.ticketUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="mt-2 inline-block text-sm font-semibold text-[#14255c] underline"
+                      <span
+                        aria-hidden="true"
+                        className="size-12 animate-spin rounded-full border-4 border-[#dce3f4] border-t-[#ff5c26]"
+                      />
+                      <p className="mt-5 font-bold text-[#14255c]">Gerando sua cobrança Pix…</p>
+                      <p className="mt-2 max-w-sm text-sm text-slate-600">
+                        Aguarde um instante. O QR Code aparecerá aqui assim que o Mercado Pago
+                        confirmar a cobrança.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="py-5">
+                      <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-950">
+                        {notice || "Não foi possível gerar o Pix agora. Tente novamente."}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void startCheckout("pix")}
+                        className="mt-4 min-h-11 rounded-xl bg-[#14255c] px-5 font-bold text-white"
                       >
-                        Abrir página do pagamento
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </section>
+                        Tentar novamente
+                      </button>
+                    </div>
+                  )}
+                </section>
+              </div>
             )}
           </>
         )}
