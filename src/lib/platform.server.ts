@@ -227,6 +227,9 @@ export const loadAdminDashboard = createServerFn({ method: "GET" })
         activeSubscriptions: subscriptions.filter(
           (subscription) => subscription.status === "active",
         ).length,
+        planDateTargets: subscriptions.filter((subscription) =>
+          ["active", "trial"].includes(subscription.status),
+        ).length,
         activeCustomers,
         receivedThisMonth,
       },
@@ -277,21 +280,35 @@ export const updateActivePlanEndDates = createServerFn({ method: "POST" })
     if (!authorization.context)
       return { success: false as const, message: "Acesso administrativo negado." };
 
-    const { data: updated, error } = await authorization.context.admin
-      .from("subscriptions")
-      .update({
-        current_period_ends_at: data.currentPeriodEndsAt,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("status", "active")
-      .select("store_id");
+    const admin = authorization.context.admin;
+    const [paidResult, trialResult] = await Promise.all([
+      admin
+        .from("subscriptions")
+        .update({
+          current_period_ends_at: data.currentPeriodEndsAt,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("status", "active")
+        .select("store_id"),
+      admin
+        .from("subscriptions")
+        .update({
+          trial_ends_at: data.currentPeriodEndsAt,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("status", "trial")
+        .select("store_id"),
+    ]);
 
-    if (error)
+    if (paidResult.error || trialResult.error)
       return {
         success: false as const,
         message: "Não foi possível atualizar as datas dos planos ativos.",
       };
-    return { success: true as const, updatedCount: updated?.length ?? 0 };
+    return {
+      success: true as const,
+      updatedCount: (paidResult.data?.length ?? 0) + (trialResult.data?.length ?? 0),
+    };
   });
 
 export const updatePlatformStore = createServerFn({ method: "POST" })

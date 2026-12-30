@@ -20,6 +20,7 @@ type AdminDashboard = {
     trial: number;
     paid: number;
     activeSubscriptions: number;
+    planDateTargets: number;
     activeCustomers: number;
     receivedThisMonth: number;
   };
@@ -162,10 +163,10 @@ function AdminPage() {
       setNotice("Escolha uma data e horário válidos.");
       return;
     }
-    const count = dashboard.metrics.activeSubscriptions;
+    const count = dashboard.metrics.planDateTargets;
     if (
       !window.confirm(
-        `Aplicar ${date.toLocaleString("pt-BR")} como vencimento para ${count} plano(s) com assinatura ativa? Use uma data passada para simular o bloqueio.`,
+        `Aplicar ${date.toLocaleString("pt-BR")} como vencimento para ${count} loja(s) com acesso por teste ou assinatura ativa? Use uma data passada para simular o bloqueio.`,
       )
     )
       return;
@@ -176,7 +177,7 @@ function AdminPage() {
     setBusy(false);
     setNotice(
       result.success
-        ? `Data atualizada para ${result.updatedCount} plano(s). Reabra ou atualize o painel da loja para conferir o bloqueio.`
+        ? `Data atualizada para ${result.updatedCount} loja(s). Reabra ou atualize o painel da loja para conferir o bloqueio.`
         : result.message,
     );
     if (result.success) await load(accessToken);
@@ -365,10 +366,10 @@ function AdminPage() {
                     Testar vencimento dos planos ativos
                   </h2>
                   <p className="mt-1 text-sm leading-6 text-slate-600">
-                    Define a mesma data de vencimento para todas as assinaturas com status ativo (
-                    {dashboard.metrics.activeSubscriptions}). Uma data passada simula o bloqueio;
-                    uma data futura permite conferir a liberação. Isso altera o acesso real dessas
-                    lojas até a data ser atualizada novamente.
+                    Define a mesma data para todas as lojas em teste ou com assinatura ativa (
+                    {dashboard.metrics.planDateTargets}). Uma data passada simula o bloqueio; uma
+                    data futura permite conferir a liberação. Isso altera o acesso real dessas lojas
+                    até a data ser atualizada novamente.
                   </p>
                 </div>
                 <form
@@ -386,7 +387,7 @@ function AdminPage() {
                     />
                   </label>
                   <button
-                    disabled={busy || dashboard.metrics.activeSubscriptions === 0}
+                    disabled={busy}
                     className="min-h-11 rounded-xl bg-[#14255c] px-4 text-sm font-bold text-white disabled:opacity-60"
                   >
                     Aplicar aos planos ativos
