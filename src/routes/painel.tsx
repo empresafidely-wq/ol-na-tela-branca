@@ -145,20 +145,28 @@ function DashboardPage() {
         {
           event: "*",
           schema: "public",
-          table: "recovery_requests",
+          table: "store_request_signals",
           filter: `store_id=eq.${store.id}`,
         },
         () => void refresh(),
       )
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "customers", filter: `store_id=eq.${store.id}` },
+        { event: "*", schema: "public", table: "stamp_events", filter: `store_id=eq.${store.id}` },
+        () => void refresh(),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "redemptions", filter: `store_id=eq.${store.id}` },
         () => void refresh(),
       )
       .subscribe();
-    const timer = window.setInterval(() => void refresh(), 20000);
+    const timer = window.setInterval(() => void refresh(), 8000);
+    const onFocus = () => void refresh();
+    window.addEventListener("focus", onFocus);
     return () => {
       window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
       void appSupabase.removeChannel(channel);
     };
   }, [store, refresh]);

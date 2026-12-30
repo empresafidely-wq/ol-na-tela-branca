@@ -24,7 +24,7 @@ function CustomerCardPage() {
   const [awaitingStamp, setAwaitingStamp] = useState<number | null>(null);
   const [awaitingRecoveryAccess, setAwaitingRecoveryAccess] = useState(false);
   const value = currentCard as null | {
-    store: { name: string; slug: string; brand_color: string };
+    store: { name: string; slug: string; brand_color: string; logo_url?: string | null };
     customer_name: string;
     qr_code: string;
     reward_name: string;
@@ -53,7 +53,7 @@ function CustomerCardPage() {
       }
     };
     void refreshAfterApproval();
-    const timer = window.setInterval(() => void refreshAfterApproval(), 4000);
+    const timer = window.setInterval(() => void refreshAfterApproval(), 2000);
     const onVisible = () => {
       if (document.visibilityState === "visible") void refreshAfterApproval();
     };
@@ -83,7 +83,7 @@ function CustomerCardPage() {
       }
     };
     void refreshCard();
-    const timer = window.setInterval(() => void refreshCard(), 4000);
+    const timer = window.setInterval(() => void refreshCard(), 2000);
     const onVisible = () => {
       if (document.visibilityState === "visible") void refreshCard();
     };
@@ -183,8 +183,25 @@ function CustomerCardPage() {
               className="mt-7 rounded-3xl p-6 text-white"
               style={{ backgroundColor: value.store.brand_color }}
             >
-              <p className="text-sm font-semibold text-white/75">CARTÃO FIDELIDADE</p>
-              <h1 className="mt-2 text-2xl font-extrabold">{value.store.name}</h1>
+              <div className="flex items-center gap-3">
+                {value.store.logo_url ? (
+                  <img
+                    src={value.store.logo_url}
+                    alt={`Logo de ${value.store.name}`}
+                    className="size-12 rounded-2xl border border-white/25 bg-white object-cover"
+                  />
+                ) : (
+                  <span className="grid size-12 place-items-center rounded-2xl border border-white/20 bg-white/15 text-lg font-extrabold text-white">
+                    {value.store.name.slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <div>
+                  <p className="text-xs font-semibold tracking-wide text-white/75">
+                    CARTÃO FIDELIDADE
+                  </p>
+                  <h1 className="mt-1 text-2xl font-extrabold">{value.store.name}</h1>
+                </div>
+              </div>
               <p className="mt-5 font-semibold">{value.reward_name}</p>
               <div
                 className="mt-4 grid grid-cols-5 gap-2"

@@ -10,6 +10,9 @@ export const Route = createFileRoute("/configuracoes")({ component: SettingsPage
 function SettingsPage() {
   const { store, role, loading, error, reload } = useStoreAccess();
   const [name, setName] = useState("");
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [removeLogo, setRemoveLogo] = useState(false);
   const [interval, setInterval] = useState("240");
   const [perDay, setPerDay] = useState("1");
   const [inactive, setInactive] = useState("30");
@@ -24,21 +27,49 @@ function SettingsPage() {
   useEffect(() => {
     if (!store) return;
     setName(store.name);
+    setLogoFile(null);
+    setRemoveLogo(false);
     setInterval(String(store.stamp_interval_minutes));
     setPerDay(String(store.max_stamps_per_day));
     setInactive(String(store.inactive_days));
     void getOptionalFeatureStatus().then(setFeature);
   }, [store]);
 
+  useEffect(() => {
+    if (!logoFile) {
+      setLogoPreview(null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(logoFile);
+    setLogoPreview(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [logoFile]);
+
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!store || role !== "owner") return;
     setBusy(true);
     setNotice("");
+    let logoUrl = removeLogo ? null : store.logo_url;
+    if (logoFile) {
+      const path = `${store.id}/logo`;
+      const { error: uploadError } = await appSupabase.storage
+        .from("store-logos")
+        .upload(path, logoFile, { upsert: true, contentType: logoFile.type, cacheControl: "3600" });
+      if (uploadError) {
+        setBusy(false);
+        setNotice(
+          "Não foi possível enviar a logo. Confira se a migration de identidade visual foi aplicada.",
+        );
+        return;
+      }
+      logoUrl = appSupabase.storage.from("store-logos").getPublicUrl(path).data.publicUrl;
+    }
     const { error: updateError } = await appSupabase
       .from("stores")
       .update({
         name: name.trim(),
+        logo_url: logoUrl,
         stamp_interval_minutes: Number(interval),
         max_stamps_per_day: Number(perDay),
         inactive_days: Number(inactive),
@@ -48,7 +79,7 @@ function SettingsPage() {
     setNotice(
       updateError
         ? updateError.message
-        : "Configurações salvas. As regras novas valem para os próximos carimbos.",
+        : "Configurações salvas. Nome e logo aparecem no cartão digital.",
     );
     if (!updateError) await reload();
   }
@@ -76,6 +107,86 @@ function SettingsPage() {
                     className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4"
                   />
                 </label>
+                <div className="rounded-2xl border border-slate-200 p-4">
+                  <label
+                    className="block text-sm font-semibold text-[#14255c]"
+                    htmlFor="store-logo"
+                  >
+                    Logo do cartão digital
+                  </label>
+                  <p className="mt-1 text-sm font-normal text-slate-500">
+                    PNG, JPG ou WebP de até 2 MB. A logo ficará visível no cartão público da sua
+                    loja.
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center gap-4">
+                    {logoPreview ? (
+                      <img
+                        src={logoPreview}
+                        alt="Prévia da nova logo"
+                        className="size-16 rounded-2xl border border-slate-200 object-cover"
+                      />
+                    ) : store.logo_url && !removeLogo ? (
+                      <img
+                        src={store.logo_url}
+                        alt={`Logo de ${store.name}`}
+                        className="size-16 rounded-2xl border border-slate-200 object-cover"
+                      />
+                    ) : (
+                      <span className="grid size-16 place-items-center rounded-2xl bg-[#14255c] text-xl font-extrabold text-white">
+                        {name.trim().slice(0, 1).toUpperCase() || "L"}
+                      </span>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      <label
+                        htmlFor="store-logo"
+                        className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-slate-300 px-4 text-sm font-bold text-[#14255c]"
+                      >
+                        Escolher logo
+                      </label>
+                      {store.logo_url && !removeLogo && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLogoFile(null);
+                            setRemoveLogo(true);
+                          }}
+                          className="min-h-11 rounded-xl px-3 text-sm font-semibold text-slate-600 underline"
+                        >
+                          Remover logo
+                        </button>
+                      )}
+                      {logoFile && (
+                        <button
+                          type="button"
+                          onClick={() => setLogoFile(null)}
+                          className="min-h-11 rounded-xl px-3 text-sm font-semibold text-slate-600 underline"
+                        >
+                          Desfazer
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <input
+                    id="store-logo"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="sr-only"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0] ?? null;
+                      if (
+                        file &&
+                        (file.size > 2 * 1024 * 1024 ||
+                          !["image/png", "image/jpeg", "image/webp"].includes(file.type))
+                      ) {
+                        setNotice("Escolha PNG, JPG ou WebP com até 2 MB.");
+                        event.target.value = "";
+                        return;
+                      }
+                      setLogoFile(file);
+                      setRemoveLogo(false);
+                    }}
+                  />
+                </div>
                 <label className="block text-sm font-semibold text-[#14255c]">
                   Intervalo mínimo entre carimbos (horas)
                   <input

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { PAID_PLANS } from "@/lib/plan-catalog";
 
 const accessSchema = z.object({ accessToken: z.string().min(20) });
 const storeUpdateSchema = accessSchema.extend({
@@ -13,6 +14,7 @@ const settingsSchema = accessSchema.extend({ trialDays: z.number().int().min(1).
 const checkoutSchema = accessSchema.extend({
   storeId: z.string().uuid(),
   method: z.enum(["pix", "card"]),
+  planKey: z.enum(["base", "pro", "business"]),
 });
 
 type AdminIdentity = { id: string; email: string };
@@ -308,27 +310,18 @@ export const createMerchantCheckout = createServerFn({ method: "POST" })
     if (!owner)
       return { success: false as const, message: "Somente o dono da loja pode contratar o plano." };
 
-    const { data: settings } = await context.admin
-      .from("platform_settings")
-      .select("monthly_price")
-      .eq("id", true)
-      .maybeSingle();
-    const amount = Number(settings?.monthly_price ?? 19.9);
+    const selectedPlan = PAID_PLANS[data.planKey];
+    const amount = selectedPlan.monthlyPrice;
     const origin = new URL(getRequest().url).origin;
     const notificationUrl = `${origin}/api/mercadopago/webhook`;
     const idempotency = crypto.randomUUID();
     const externalReference = `carimbou:${data.storeId}:${crypto.randomUUID()}`;
     const { data: currentSubscription } = await context.admin
       .from("subscriptions")
-      .select("status,trial_ends_at,mercadopago_preapproval_id,payment_method")
+      .select("plan_key,status,trial_ends_at,mercadopago_preapproval_id,payment_method")
       .eq("store_id", data.storeId)
       .maybeSingle();
     if (data.method === "card") {
-      if (currentSubscription?.status === "active" && currentSubscription.payment_method === "card")
-        return {
-          success: false as const,
-          message: "Sua assinatura mensal por cartão já está ativa e renova automaticamente.",
-        };
       if (currentSubscription?.mercadopago_preapproval_id) {
         const existingResponse = await fetch(
           `https://api.mercadopago.com/preapproval/${encodeURIComponent(currentSubscription.mercadopago_preapproval_id)}`,
@@ -338,13 +331,92 @@ export const createMerchantCheckout = createServerFn({ method: "POST" })
           const existing = (await existingResponse.json()) as {
             status?: string;
             init_point?: string;
+            auto_recurring?: {
+              transaction_amount?: number;
+              frequency?: number;
+              frequency_type?: string;
+              currency_id?: string;
+            };
           };
-          if (existing.status === "pending" && existing.init_point)
+          const amountAlreadySelected =
+            Math.round(Number(existing.auto_recurring?.transaction_amount ?? 0) * 100) ===
+            Math.round(amount * 100);
+          if (existing.status === "authorized" && currentSubscription.status === "active") {
+            if (amountAlreadySelected && currentSubscription.plan_key === data.planKey)
+              return { success: true as const, method: "already-active" as const };
+            const updateResponse = await fetch(
+              `https://api.mercadopago.com/preapproval/${encodeURIComponent(currentSubscription.mercadopago_preapproval_id)}`,
+              {
+                method: "PUT",
+                headers: {
+                  Authorization: `Bearer ${mpToken}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  reason: `Carimbou · plano ${selectedPlan.name}`,
+                  auto_recurring: {
+                    frequency: existing.auto_recurring?.frequency ?? 1,
+                    frequency_type: existing.auto_recurring?.frequency_type ?? "months",
+                    transaction_amount: amount,
+                    currency_id: existing.auto_recurring?.currency_id ?? "BRL",
+                  },
+                }),
+              },
+            );
+            if (!updateResponse.ok)
+              return {
+                success: false as const,
+                message:
+                  "O Mercado Pago não confirmou a troca de plano. Nenhuma alteração foi salva.",
+              };
+            const { error } = await context.admin
+              .from("subscriptions")
+              .update({ plan_key: data.planKey, updated_at: new Date().toISOString() })
+              .eq("store_id", data.storeId);
+            if (error)
+              return {
+                success: false as const,
+                message: "Não consegui atualizar o plano no painel.",
+              };
+            return { success: true as const, method: "updated" as const };
+          }
+          if (existing.status === "pending" && existing.init_point) {
+            if (!amountAlreadySelected) {
+              const updateResponse = await fetch(
+                `https://api.mercadopago.com/preapproval/${encodeURIComponent(currentSubscription.mercadopago_preapproval_id)}`,
+                {
+                  method: "PUT",
+                  headers: {
+                    Authorization: `Bearer ${mpToken}`,
+                    "Content-Type": "application/json",
+                  },
+                  body: JSON.stringify({
+                    reason: `Carimbou · plano ${selectedPlan.name}`,
+                    auto_recurring: {
+                      frequency: existing.auto_recurring?.frequency ?? 1,
+                      frequency_type: existing.auto_recurring?.frequency_type ?? "months",
+                      transaction_amount: amount,
+                      currency_id: existing.auto_recurring?.currency_id ?? "BRL",
+                    },
+                  }),
+                },
+              );
+              if (!updateResponse.ok)
+                return {
+                  success: false as const,
+                  message: "Não foi possível atualizar a cobrança pendente no Mercado Pago.",
+                };
+              await context.admin
+                .from("subscriptions")
+                .update({ plan_key: data.planKey, updated_at: new Date().toISOString() })
+                .eq("store_id", data.storeId);
+            }
             return {
               success: true as const,
               method: "card" as const,
               checkoutUrl: existing.init_point,
             };
+          }
         }
       }
       const remainingTrialDays = currentSubscription?.trial_ends_at
@@ -369,7 +441,7 @@ export const createMerchantCheckout = createServerFn({ method: "POST" })
           "X-Idempotency-Key": idempotency,
         },
         body: JSON.stringify({
-          reason: "Carimbou · plano mensal",
+          reason: `Carimbou · plano ${selectedPlan.name}`,
           external_reference: externalReference,
           payer_email: context.identity.email,
           back_url: `${origin}/planos?pagamento=retorno`,
@@ -387,7 +459,7 @@ export const createMerchantCheckout = createServerFn({ method: "POST" })
       const { error } = await context.admin
         .from("subscriptions")
         .update({
-          plan_key: "base",
+          plan_key: data.planKey,
           payment_provider: "mercadopago",
           payment_method: "card",
           mercadopago_preapproval_id: payload.id,
@@ -403,9 +475,16 @@ export const createMerchantCheckout = createServerFn({ method: "POST" })
       return { success: true as const, method: "card" as const, checkoutUrl: payload.init_point };
     }
 
+    if (currentSubscription?.status === "active" && currentSubscription.payment_method === "card")
+      return {
+        success: false as const,
+        message:
+          "A assinatura no cartão está ativa. Para trocar para Pix, cancele a renovação no Mercado Pago primeiro.",
+      };
+
     const { data: pendingPix } = await context.admin
       .from("platform_payments")
-      .select("pix_qr_code,pix_qr_code_base64,expires_at")
+      .select("plan_key,pix_qr_code,pix_qr_code_base64,expires_at")
       .eq("store_id", data.storeId)
       .eq("payment_method", "pix")
       .eq("status", "pending")
@@ -413,6 +492,12 @@ export const createMerchantCheckout = createServerFn({ method: "POST" })
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
+    if (pendingPix && pendingPix.plan_key !== data.planKey)
+      return {
+        success: false as const,
+        message:
+          "Já existe um Pix pendente de outro plano. Pague ou aguarde esse código expirar antes de escolher outro.",
+      };
     if (pendingPix?.pix_qr_code && pendingPix.expires_at)
       return {
         success: true as const,
@@ -433,7 +518,7 @@ export const createMerchantCheckout = createServerFn({ method: "POST" })
       },
       body: JSON.stringify({
         transaction_amount: amount,
-        description: "Carimbou · renovação mensal",
+        description: `Carimbou · plano ${selectedPlan.name}`,
         payment_method_id: "pix",
         external_reference: externalReference,
         notification_url: notificationUrl,
@@ -458,6 +543,7 @@ export const createMerchantCheckout = createServerFn({ method: "POST" })
         provider_payment_id: String(payload.id),
         external_reference: externalReference,
         amount,
+        plan_key: data.planKey,
         currency: "BRL",
         payment_method: "pix",
         status: payload.status === "approved" ? "approved" : "pending",
@@ -557,7 +643,7 @@ export async function handleMercadoPagoWebhook(request: Request) {
     if (!externalReference) return new Response("Referência ausente", { status: 400 });
     const { data: linkedSubscription } = await admin
       .from("subscriptions")
-      .select("store_id")
+      .select("store_id,plan_key")
       .eq("mercadopago_external_reference", externalReference)
       .maybeSingle();
     const storeId = linkedSubscription?.store_id;
@@ -573,7 +659,6 @@ export async function handleMercadoPagoWebhook(request: Request) {
     const { error } = await admin
       .from("subscriptions")
       .update({
-        plan_key: "base",
         status,
         payment_provider: "mercadopago",
         payment_method: "card",
@@ -610,25 +695,22 @@ export async function handleMercadoPagoWebhook(request: Request) {
     return new Response("Pagamento sem referência", { status: 400 });
   const { data: linkedPayment } = await admin
     .from("platform_payments")
-    .select("store_id")
+    .select("store_id,plan_key")
     .eq("external_reference", externalReference)
     .maybeSingle();
   const { data: linkedSubscription } = linkedPayment?.store_id
     ? { data: null }
     : await admin
         .from("subscriptions")
-        .select("store_id")
+        .select("store_id,plan_key")
         .eq("mercadopago_external_reference", externalReference)
         .maybeSingle();
   const storeId = linkedPayment?.store_id ?? linkedSubscription?.store_id;
   if (!storeId) return new Response("Pagamento não vinculado", { status: 404 });
-  const { data: settings } = await admin
-    .from("platform_settings")
-    .select("monthly_price")
-    .eq("id", true)
-    .maybeSingle();
-  const expectedAmount = Number(settings?.monthly_price ?? 19.9);
+  const planKey = linkedPayment?.plan_key ?? linkedSubscription?.plan_key ?? "base";
+  const expectedAmount = PAID_PLANS[planKey as keyof typeof PAID_PLANS]?.monthlyPrice;
   if (
+    expectedAmount === undefined ||
     payment.currency_id !== "BRL" ||
     Math.round(payment.transaction_amount * 100) !== Math.round(expectedAmount * 100)
   )
@@ -650,6 +732,7 @@ export async function handleMercadoPagoWebhook(request: Request) {
       provider_payment_id: String(payment.id),
       external_reference: externalReference,
       amount: payment.transaction_amount,
+      plan_key: planKey,
       currency: "BRL",
       payment_method: payment.payment_method_id === "pix" ? "pix" : "card",
       status: paymentStatus,
@@ -666,7 +749,7 @@ export async function handleMercadoPagoWebhook(request: Request) {
     const { error } = await admin
       .from("subscriptions")
       .update({
-        plan_key: "base",
+        plan_key: planKey,
         status: "active",
         payment_provider: "mercadopago",
         payment_method: payment.payment_method_id === "pix" ? "pix" : "card",

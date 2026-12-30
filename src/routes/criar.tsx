@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Gift, Heart, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Gift, Heart, Sparkles, Store } from "lucide-react";
 import { appSupabase, errorMessage } from "@/lib/supabase-app";
 
 export const Route = createFileRoute("/criar")({ component: CreateStorePage });
@@ -176,11 +176,17 @@ function CreateStorePage() {
                 <div className="absolute -bottom-16 right-16 size-40 rounded-full border border-white/10" />
                 <div className="relative flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/15 text-[#ffe5b7]">
-                      <Gift aria-hidden="true" className="size-5" />
+                    <span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-white/20 bg-gradient-to-br from-white/25 to-white/5 text-[#ffe5b7] shadow-inner">
+                      {name ? (
+                        <span className="text-lg font-extrabold">
+                          {name.trim().slice(0, 1).toUpperCase()}
+                        </span>
+                      ) : (
+                        <Store aria-hidden="true" className="size-5" />
+                      )}
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate font-bold">{name || "Sua loja"}</p>
+                      <p className="truncate font-bold">{name || "Ateliê Aurora"}</p>
                       <p className="mt-0.5 text-xs text-white/70">Cartão fidelidade</p>
                     </div>
                   </div>
@@ -216,7 +222,7 @@ function CreateStorePage() {
               </div>
             </div>
             <p className="mt-3 text-center text-xs text-[#898797] lg:mt-5">
-              Assim seu programa pode aparecer para cada cliente.
+              Exemplo ilustrativo. Depois você pode usar o nome, as cores e a logo da sua loja.
             </p>
           </section>
 

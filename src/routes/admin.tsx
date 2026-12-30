@@ -246,7 +246,7 @@ function AdminPage() {
                 ["Lojas", dashboard.metrics.stores],
                 ["Em teste grátis", dashboard.metrics.trial],
                 ["Planos ativos", dashboard.metrics.paid],
-                ["Plano mensal", money(dashboard.settings.monthlyPrice)],
+                ["Planos mensais", "R$ 19,90–59,90"],
                 ["Clientes nas lojas ativas", dashboard.metrics.activeCustomers],
                 ["Recebido neste mês", money(dashboard.metrics.receivedThisMonth)],
               ].map(([label, value]) => (

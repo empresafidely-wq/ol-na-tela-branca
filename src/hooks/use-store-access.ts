@@ -7,6 +7,7 @@ export type StoreAccess = {
   name: string;
   slug: string;
   brand_color: string;
+  logo_url: string | null;
   stamp_interval_minutes: number;
   max_stamps_per_day: number;
   inactive_days: number;
@@ -31,7 +32,9 @@ export function useStoreAccess({ allowExpired = false }: { allowExpired?: boolea
     }
     const { data: stores, error: storesError } = await appSupabase
       .from("stores")
-      .select("id,name,slug,brand_color,stamp_interval_minutes,max_stamps_per_day,inactive_days")
+      .select(
+        "id,name,slug,brand_color,logo_url,stamp_interval_minutes,max_stamps_per_day,inactive_days",
+      )
       .limit(20);
     if (storesError) {
       setError(

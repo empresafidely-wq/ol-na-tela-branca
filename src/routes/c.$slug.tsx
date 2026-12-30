@@ -64,7 +64,7 @@ function CustomerEntryPage() {
       }
     };
     void checkApproval();
-    const timer = window.setInterval(() => void checkApproval(), 4000);
+    const timer = window.setInterval(() => void checkApproval(), 2000);
     const onVisible = () => {
       if (document.visibilityState === "visible") void checkApproval();
     };
@@ -193,7 +193,28 @@ function CustomerEntryPage() {
           </div>
         ) : (
           <>
-            <h1 className="mt-7 text-3xl font-extrabold text-[#14255c]">{store.store_name}</h1>
+            <div className="mt-7 flex items-center gap-3">
+              {store.logo_url ? (
+                <img
+                  src={store.logo_url}
+                  alt={`Logo de ${store.store_name}`}
+                  className="size-14 rounded-2xl border border-slate-200 object-cover"
+                />
+              ) : (
+                <span
+                  className="grid size-14 place-items-center rounded-2xl text-lg font-extrabold text-white"
+                  style={{ backgroundColor: store.brand_color }}
+                >
+                  {store.store_name.slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                  Cartão fidelidade
+                </p>
+                <h1 className="text-3xl font-extrabold text-[#14255c]">{store.store_name}</h1>
+              </div>
+            </div>
             <p className="mt-3 text-slate-600">
               Ganhe {store.stamps_required} carimbos e resgate: <strong>{store.reward_name}</strong>
               .

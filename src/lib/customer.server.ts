@@ -172,7 +172,10 @@ export const registerCustomer = createServerFn({ method: "POST" })
       return {
         configured: true as const,
         status: "error" as const,
-        message: "Não foi possível criar o cartão. Confira os dados ou fale com a loja.",
+        message:
+          error.message.includes("limite de") && error.message.includes("clientes do plano")
+            ? error.message
+            : "Não foi possível criar o cartão. Confira os dados ou fale com a loja.",
       };
     }
     if ((result as JsonObject | null)?.["status"] === "unavailable")

@@ -5,6 +5,7 @@ import { appSupabase } from "@/lib/supabase-app";
 import { PanelFrame, PanelState } from "@/components/panel-nav";
 import { useStoreAccess } from "@/hooks/use-store-access";
 import { createMerchantCheckout, getBillingAvailability } from "@/lib/platform.server";
+import { getPlanDetails, PAID_PLANS, type PaidPlanKey } from "@/lib/plan-catalog";
 
 export const Route = createFileRoute("/planos")({ component: PlansPage });
 type Subscription = {
@@ -27,6 +28,7 @@ function PlansPage() {
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [mercadoPagoEnabled, setMercadoPagoEnabled] = useState(false);
   const [busy, setBusy] = useState<"pix" | "card" | "">("");
+  const [selectedPlan, setSelectedPlan] = useState<PaidPlanKey>("base");
   const [pix, setPix] = useState<PixDetails | null>(null);
   const [notice, setNotice] = useState("");
 
@@ -45,6 +47,8 @@ function PlansPage() {
       if (result.error)
         setNotice("Não foi possível carregar o plano. Confira se as migrations estão aplicadas.");
       setSubscription((result.data as Subscription | null) ?? null);
+      if (result.data?.plan_key && result.data.plan_key in PAID_PLANS)
+        setSelectedPlan(result.data.plan_key as PaidPlanKey);
       setMercadoPagoEnabled(config.mercadopagoEnabled);
     });
   }, [store]);
@@ -88,7 +92,7 @@ function PlansPage() {
       return;
     }
     const result = await createMerchantCheckout({
-      data: { accessToken: token, storeId: store.id, method },
+      data: { accessToken: token, storeId: store.id, method, planKey: selectedPlan },
     });
     setBusy("");
     if (!result.success) {
@@ -97,6 +101,22 @@ function PlansPage() {
     }
     if (result.method === "card") {
       window.location.assign(result.checkoutUrl);
+      return;
+    }
+    if (result.method === "updated" || result.method === "already-active") {
+      setNotice(
+        result.method === "updated"
+          ? `Plano ${PAID_PLANS[selectedPlan].name} atualizado. O Mercado Pago cuidará da próxima cobrança.`
+          : "Este plano já está ativo na sua loja.",
+      );
+      const { data } = await appSupabase
+        .from("subscriptions")
+        .select(
+          "plan_key,status,trial_ends_at,current_period_ends_at,cancel_at_period_end,payment_method",
+        )
+        .eq("store_id", store.id)
+        .maybeSingle();
+      if (data) setSubscription(data as Subscription);
       return;
     }
     setPix({
@@ -126,16 +146,16 @@ function PlansPage() {
               </p>
               <h2 className="mt-2 text-2xl font-extrabold text-[#14255c]">
                 {subscription?.status === "active"
-                  ? "Plano Carimbou ativo"
+                  ? `${getPlanDetails(subscription.plan_key).name} ativo`
                   : subscription?.status === "trial"
                     ? "Teste grátis"
                     : "Plano expirado"}
               </h2>
               <p className="mt-2 text-slate-600">
                 {subscription?.status === "active"
-                  ? "Sua loja está ativa no plano mensal."
+                  ? `Sua loja pode manter até ${getPlanDetails(subscription.plan_key).maxCustomers} clientes cadastrados.`
                   : subscription?.status === "trial" && subscription.trial_ends_at
-                    ? `Seu teste grátis termina em ${new Date(subscription.trial_ends_at).toLocaleDateString("pt-BR")}.`
+                    ? `Seu teste grátis aceita até 100 clientes e termina em ${new Date(subscription.trial_ends_at).toLocaleDateString("pt-BR")}.`
                     : "Escolha um pagamento para ativar ou renovar sua loja."}
               </p>
               {subscription?.current_period_ends_at && (
@@ -144,15 +164,36 @@ function PlansPage() {
                   {new Date(subscription.current_period_ends_at).toLocaleDateString("pt-BR")}
                 </p>
               )}
-              <div className="mt-6 rounded-2xl bg-[#14255c] p-5 text-white">
-                <p className="text-sm font-semibold text-white/75">Plano mensal</p>
-                <p className="mt-1 text-3xl font-extrabold">
-                  R$ 19,90<span className="text-base font-semibold text-white/75"> / mês</span>
-                </p>
-                <p className="mt-2 text-sm text-white/80">
-                  Cartão com renovação mensal ou pagamento Pix para renovar por mais um mês.
-                </p>
+              <h3 className="mt-7 text-lg font-extrabold text-[#14255c]">
+                Escolha o tamanho da sua loja
+              </h3>
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                {(Object.values(PAID_PLANS) as (typeof PAID_PLANS)[PaidPlanKey][]).map((plan) => {
+                  const selected = selectedPlan === plan.key;
+                  return (
+                    <button
+                      key={plan.key}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setSelectedPlan(plan.key)}
+                      className={`rounded-2xl border p-4 text-left transition ${selected ? "border-[#14255c] bg-[#eef1fb] ring-2 ring-[#14255c]/10" : "border-slate-200 bg-white hover:border-slate-400"}`}
+                    >
+                      <span className="text-sm font-bold text-[#14255c]">{plan.name}</span>
+                      <span className="mt-2 block text-2xl font-extrabold text-[#14255c]">
+                        R$ {plan.monthlyPrice.toFixed(2).replace(".", ",")}
+                        <span className="text-xs font-semibold text-slate-500"> / mês</span>
+                      </span>
+                      <span className="mt-2 block text-sm text-slate-600">
+                        Até {plan.maxCustomers} clientes
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
+              <p className="mt-3 text-sm text-slate-600">
+                O limite é contado por loja. Ao atingir o máximo, a loja continua vendo os clientes
+                existentes e pode escolher um plano maior para cadastrar novos.
+              </p>
               {!mercadoPagoEnabled && (
                 <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
                   <h3 className="font-bold text-amber-950">Pagamentos aguardando configuração</h3>
@@ -182,8 +223,8 @@ function PlansPage() {
               </div>
               <p className="mt-3 text-xs leading-5 text-slate-500">
                 O cartão usa assinatura mensal do Mercado Pago. O Pix gera uma cobrança de renovação
-                por mês, que precisa ser paga novamente a cada período. Não enviamos nem salvamos
-                dados do cartão neste sistema.
+                do plano selecionado por mês, que precisa ser paga novamente a cada período. Não
+                enviamos nem salvamos dados do cartão neste sistema.
               </p>
             </section>
 

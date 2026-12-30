@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { Scissors } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -59,9 +60,16 @@ function HomePage() {
           aria-label="Exemplo ilustrativo de cartão fidelidade"
         >
           <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-sm font-semibold text-blue-200">CARTÃO FIDELIDADE</p>
-              <h2 className="mt-2 text-2xl font-bold">Sua barbearia</h2>
+            <div className="flex items-center gap-3">
+              <span className="grid size-12 place-items-center rounded-2xl border border-white/20 bg-gradient-to-br from-[#ffcc8a] to-[#e66b52] text-[#14255c] shadow-lg">
+                <Scissors aria-hidden="true" className="size-5" />
+              </span>
+              <div>
+                <p className="text-xs font-semibold tracking-wide text-blue-200">
+                  CARTÃO FIDELIDADE
+                </p>
+                <h2 className="mt-1 text-2xl font-bold">Barbearia Estação</h2>
+              </div>
             </div>
             <span className="rounded-full bg-white/10 px-3 py-1 text-sm">Exemplo</span>
           </div>
