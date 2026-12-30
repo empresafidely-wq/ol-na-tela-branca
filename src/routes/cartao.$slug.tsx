@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -15,11 +15,14 @@ export const Route = createFileRoute("/cartao/$slug")({
 function CustomerCardPage() {
   const { slug } = Route.useParams();
   const { configured, card } = Route.useLoaderData();
+  const loadCard = useServerFn(getCustomerCard);
   const requestStamp = useServerFn(requestCustomerStamp);
   const createPersonalLink = useServerFn(createCustomerPersonalLink);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const value = card as null | {
+  const [currentCard, setCurrentCard] = useState(card);
+  const [awaitingStamp, setAwaitingStamp] = useState<number | null>(null);
+  const value = currentCard as null | {
     store: { name: string; slug: string; brand_color: string };
     customer_name: string;
     qr_code: string;
@@ -30,16 +33,51 @@ function CustomerCardPage() {
     redeemed: boolean;
   };
 
+  useEffect(() => {
+    if (awaitingStamp === null) return;
+    let active = true;
+    const refreshCard = async () => {
+      try {
+        const result = await loadCard({ data: { slug } });
+        if (!active || !result.card) return;
+        const updated = result.card as typeof value;
+        setCurrentCard(updated);
+        if (updated && (updated.stamp_balance > awaitingStamp || updated.reward_ready)) {
+          setNotice("Carimbo confirmado! Seu cartão já foi atualizado.");
+          setAwaitingStamp(null);
+        }
+      } catch {
+        // Keep the waiting state; the next poll or app resume will retry.
+      }
+    };
+    void refreshCard();
+    const timer = window.setInterval(() => void refreshCard(), 4000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refreshCard();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [awaitingStamp, loadCard, slug]);
+
   async function askForStamp() {
     setBusy(true);
     setNotice("");
     try {
       const result = await requestStamp({ data: { slug } });
-      setNotice(
-        !result.configured
-          ? "Pedir carimbo está indisponível até a loja configurar o servidor."
-          : (result.error ?? "Check-in enviado. A loja vai confirmar o carimbo pelo painel."),
-      );
+      if (!result.configured) {
+        setNotice("Pedir carimbo está indisponível até a loja configurar o servidor.");
+      } else if (result.error) {
+        setNotice(result.error);
+      } else {
+        setAwaitingStamp(value?.stamp_balance ?? 0);
+        setNotice(
+          "Check-in enviado. Esta tela vai atualizar assim que a loja confirmar o carimbo.",
+        );
+      }
     } catch {
       setNotice("Não foi possível enviar o pedido. Confira a internet e tente novamente.");
     } finally {

@@ -35,6 +35,7 @@ function CustomerEntryPage() {
     customerCard: unknown;
   };
   const navigate = useNavigate();
+  const loadCustomerCard = useServerFn(getCustomerCard);
   const register = useServerFn(registerCustomer);
   const recover = useServerFn(requestCustomerRecovery);
   const [mode, setMode] = useState<"home" | "create" | "recover">("home");
@@ -45,10 +46,34 @@ function CustomerEntryPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [code, setCode] = useState("");
+  const [recoveryPending, setRecoveryPending] = useState(false);
 
   useEffect(() => {
-    if (customerCard) void navigate({ to: "/cartao/$slug", params: { slug }, replace: true });
-  }, [customerCard, navigate, slug]);
+    if (!recoveryPending) return;
+    let active = true;
+    const checkApproval = async () => {
+      try {
+        const result = await loadCustomerCard({ data: { slug } });
+        if (!active || !result.card) return;
+        setRecoveryPending(false);
+        setNotice("A loja liberou seu cartão. Abrindo agora…");
+        await navigate({ to: "/cartao/$slug", params: { slug }, replace: true });
+      } catch {
+        // The request may still be waiting for the store; the next check retries.
+      }
+    };
+    void checkApproval();
+    const timer = window.setInterval(() => void checkApproval(), 4000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void checkApproval();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [loadCustomerCard, navigate, recoveryPending, slug]);
 
   async function createCard(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -117,8 +142,9 @@ function CustomerEntryPage() {
         );
       else {
         setCode(result.code);
+        setRecoveryPending(true);
         setNotice(
-          "Pedido enviado. Confirme com o atendente e informe o número mostrado nesta tela.",
+          "Pedido enviado. Informe o número ao atendente. Esta tela abrirá seu cartão automaticamente quando a loja liberar o acesso.",
         );
       }
     } catch {
@@ -138,6 +164,19 @@ function CustomerEntryPage() {
           <p role="status" className="mt-6 rounded-2xl bg-[#eef1fb] p-4 text-[#14255c]">
             Abrindo seu cartão…
           </p>
+        ) : recoveryPending ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-6 rounded-2xl bg-[#eef1fb] p-4 text-[#14255c]"
+          >
+            <p className="font-bold">Pedido enviado à loja</p>
+            <p className="mt-1 text-sm">
+              Esta tela está aguardando a liberação. Assim que o estabelecimento aprovar, seu cartão
+              abrirá automaticamente.
+            </p>
+            {code && <p className="mt-3 text-center text-3xl font-black tracking-[.3em]">{code}</p>}
+          </div>
         ) : !configured ? (
           <p role="status" className="mt-6 rounded-2xl bg-amber-50 p-4 text-amber-950">
             O cartão está temporariamente indisponível. A loja precisa configurar o Supabase no
