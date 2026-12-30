@@ -32,6 +32,7 @@ type AdminDashboard = {
     business_type: string;
     owner_id: string;
     ownerEmail: string;
+    ownerWhatsApp: string;
     created_at: string;
     subscription: {
       store_id: string;
@@ -437,6 +438,18 @@ function AdminPage() {
                             <p className="mt-1 text-sm text-slate-600">
                               {store.ownerEmail || "E-mail do dono indisponível"}
                             </p>
+                            {store.ownerWhatsApp ? (
+                              <a
+                                href={`https://wa.me/${store.ownerWhatsApp.replace(/\D/g, "")}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="mt-2 inline-flex min-h-10 items-center rounded-xl bg-emerald-700 px-3 text-sm font-bold text-white hover:bg-emerald-800"
+                              >
+                                Conversar no WhatsApp
+                              </a>
+                            ) : (
+                              <p className="mt-2 text-sm text-slate-500">WhatsApp não informado</p>
+                            )}
                             <p className="mt-1 text-xs text-slate-500">
                               Criada em {new Date(store.created_at).toLocaleDateString("pt-BR")}
                             </p>

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { appSupabase, errorMessage } from "@/lib/supabase-app";
 import { BrandMark } from "@/components/brand-mark";
+import { normalizeCustomerPhone } from "@/lib/customer-phone";
 
 export const Route = createFileRoute("/criar")({ component: CreateStorePage });
 
@@ -86,6 +87,7 @@ function CreateStorePage() {
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [step, setStep] = useState(draft.step);
   const [email, setEmail] = useState("");
+  const [ownerWhatsapp, setOwnerWhatsapp] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
@@ -139,6 +141,13 @@ function CreateStorePage() {
 
   async function activate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    let normalizedWhatsapp: string;
+    try {
+      normalizedWhatsapp = normalizeCustomerPhone(ownerWhatsapp);
+    } catch {
+      setMessage("Digite seu WhatsApp com DDD para podermos falar com você sobre sua conta.");
+      return;
+    }
     setBusy(true);
     setMessage("");
     setLoadingStage(0);
@@ -148,7 +157,11 @@ function CreateStorePage() {
     } = await appSupabase.auth.getUser();
     if (!currentUser) {
       const normalizedEmail = email.trim().toLowerCase();
-      let access = await appSupabase.auth.signUp({ email: normalizedEmail, password });
+      let access = await appSupabase.auth.signUp({
+        email: normalizedEmail,
+        password,
+        options: { data: { whatsapp: normalizedWhatsapp } },
+      });
       if (access.error && /already registered|already exists/i.test(access.error.message)) {
         access = await appSupabase.auth.signInWithPassword({
           email: normalizedEmail,
@@ -168,6 +181,14 @@ function CreateStorePage() {
         return;
       }
       setSignedIn(true);
+    }
+    const { error: contactError } = await appSupabase.auth.updateUser({
+      data: { whatsapp: normalizedWhatsapp },
+    });
+    if (contactError) {
+      setBusy(false);
+      setMessage("Não consegui salvar seu WhatsApp. Confira o número e tente novamente.");
+      return;
     }
     setLoadingStage(1);
     const params = new URLSearchParams(window.location.search);
@@ -605,6 +626,23 @@ function CreateStorePage() {
 
                   {step === 4 && (
                     <div className="mt-6 space-y-4">
+                      <label className="block text-sm font-semibold text-white">
+                        Seu WhatsApp com DDD
+                        <input
+                          required
+                          type="tel"
+                          autoComplete="tel"
+                          inputMode="tel"
+                          value={ownerWhatsapp}
+                          onChange={(event) => setOwnerWhatsapp(event.target.value)}
+                          placeholder="(11) 99999-9999"
+                          className="mt-2 min-h-13 w-full rounded-2xl border border-white/25 bg-[#064b32] px-4 text-base font-normal text-white outline-none transition placeholder:text-white/45 focus:border-[#ffe078] focus:ring-4 focus:ring-[#ffe078]/15"
+                        />
+                        <span className="mt-2 block text-xs font-normal leading-5 text-white/70">
+                          Usaremos esse número para suporte e avisos sobre sua conta Fidely. Ele não
+                          aparece no cartão dos seus clientes.
+                        </span>
+                      </label>
                       {!signedIn && (
                         <>
                           <label className="block text-sm font-semibold text-white">

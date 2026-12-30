@@ -176,6 +176,12 @@ export const loadAdminDashboard = createServerFn({ method: "GET" })
     const userEmails = new Map(
       (allUsersResult.data?.users ?? []).map((user) => [user.id, user.email ?? ""]),
     );
+    const userWhatsapps = new Map(
+      (allUsersResult.data?.users ?? []).map((user) => [
+        user.id,
+        typeof user.user_metadata?.["whatsapp"] === "string" ? user.user_metadata["whatsapp"] : "",
+      ]),
+    );
     const activeStoreIds = stores
       .filter((store) => {
         const subscription = byStore.get(store.id);
@@ -246,6 +252,7 @@ export const loadAdminDashboard = createServerFn({ method: "GET" })
         return {
           ...store,
           ownerEmail: userEmails.get(store.owner_id) ?? "",
+          ownerWhatsApp: userWhatsapps.get(store.owner_id) ?? "",
           subscription: subscription
             ? {
                 ...subscription,

@@ -20,6 +20,11 @@ function PrivacyPage() {
           entregar prêmios.
         </p>
         <p>
+          Para criar uma conta de estabelecimento, o Fidely também coleta o WhatsApp do responsável
+          para suporte e avisos relacionados à conta. Esse contato não aparece no cartão dos
+          clientes.
+        </p>
+        <p>
           O aceite de ofertas é opcional e separado. Você pode retirar esse aceite ou pedir para a
           loja remover seus dados pessoais. A loja mantém os registros do programa sem identificação
           pessoal quando isso for necessário para preservar a contabilidade de carimbos.
