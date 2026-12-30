@@ -35,8 +35,20 @@ type SubscriptionRow = {
   payment_method: string | null;
 };
 
+function supabaseUrl() {
+  return process.env["SUPABASE_URL"] ?? import.meta.env.VITE_SUPABASE_URL;
+}
+
+function publishableKey() {
+  return process.env["SUPABASE_PUBLISHABLE_KEY"] ?? import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+}
+
 function serviceKey() {
-  return process.env["CARIMBOU_SUPABASE_SECRET_KEY"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  return (
+    process.env["CARIMBOU_SUPABASE_SECRET_KEY"] ??
+    process.env["KEYSUP"] ??
+    process.env["SUPABASE_SERVICE_ROLE_KEY"]
+  );
 }
 
 function serviceFetch(key: string): typeof fetch {
@@ -56,8 +68,8 @@ function serviceFetch(key: string): typeof fetch {
 }
 
 async function clients(accessToken: string) {
-  const url = process.env["SUPABASE_URL"];
-  const publicKey = process.env["SUPABASE_PUBLISHABLE_KEY"];
+  const url = supabaseUrl();
+  const publicKey = publishableKey();
   const key = serviceKey();
   if (!url || !publicKey || !key) return null;
   const { createClient } = await import("@supabase/supabase-js");
@@ -75,28 +87,39 @@ async function clients(accessToken: string) {
   return { caller, admin, identity: { id: data.user.id, email } satisfies AdminIdentity };
 }
 
-async function requirePlatformAdmin(accessToken: string) {
+type AdminContext = NonNullable<Awaited<ReturnType<typeof clients>>>;
+type PlatformAdminCheck =
+  | { context: AdminContext }
+  | {
+      context: null;
+      reason: "configuration_or_session" | "admin_lookup_failed" | "not_authorized";
+    };
+
+async function requirePlatformAdmin(accessToken: string): Promise<PlatformAdminCheck> {
   const context = await clients(accessToken);
-  if (!context) return null;
+  if (!context) return { context: null, reason: "configuration_or_session" };
   const { data, error } = await context.admin
     .from("platform_admins")
     .select("email")
     .eq("email", context.identity.email)
     .eq("active", true)
     .maybeSingle();
-  return error || !data ? null : context;
+  if (error) return { context: null, reason: "admin_lookup_failed" };
+  if (!data) return { context: null, reason: "not_authorized" };
+  return { context };
 }
 
 export const loadAdminDashboard = createServerFn({ method: "GET" })
   .validator((data: unknown) => accessSchema.parse(data))
   .handler(async ({ data }) => {
-    const context = await requirePlatformAdmin(data.accessToken);
-    if (!context)
+    const authorization = await requirePlatformAdmin(data.accessToken);
+    if (!authorization.context)
       return {
         authorized: false as const,
-        configured: Boolean(process.env["SUPABASE_URL"] && serviceKey()),
+        configured: Boolean(supabaseUrl() && publishableKey() && serviceKey()),
+        reason: authorization.reason,
       };
-    const { admin, identity } = context;
+    const { admin, identity } = authorization.context;
     const startOfMonth = new Date();
     startOfMonth.setUTCDate(1);
     startOfMonth.setUTCHours(0, 0, 0, 0);
@@ -219,9 +242,10 @@ export const loadAdminDashboard = createServerFn({ method: "GET" })
 export const savePlatformTrialDays = createServerFn({ method: "POST" })
   .validator((data: unknown) => settingsSchema.parse(data))
   .handler(async ({ data }) => {
-    const context = await requirePlatformAdmin(data.accessToken);
-    if (!context) return { success: false as const, message: "Acesso administrativo negado." };
-    const { error } = await context.admin.from("platform_settings").upsert({
+    const authorization = await requirePlatformAdmin(data.accessToken);
+    if (!authorization.context)
+      return { success: false as const, message: "Acesso administrativo negado." };
+    const { error } = await authorization.context.admin.from("platform_settings").upsert({
       id: true,
       trial_days: data.trialDays,
       updated_at: new Date().toISOString(),
@@ -234,10 +258,12 @@ export const savePlatformTrialDays = createServerFn({ method: "POST" })
 export const updatePlatformStore = createServerFn({ method: "POST" })
   .validator((data: unknown) => storeUpdateSchema.parse(data))
   .handler(async ({ data }) => {
-    const context = await requirePlatformAdmin(data.accessToken);
-    if (!context) return { success: false as const, message: "Acesso administrativo negado." };
+    const authorization = await requirePlatformAdmin(data.accessToken);
+    if (!authorization.context)
+      return { success: false as const, message: "Acesso administrativo negado." };
+    const { admin } = authorization.context;
     if (data.trialDays !== undefined) {
-      const { data: subscription, error: subscriptionError } = await context.admin
+      const { data: subscription, error: subscriptionError } = await admin
         .from("subscriptions")
         .select("status,trial_ends_at,current_period_ends_at")
         .eq("store_id", data.storeId)
@@ -256,13 +282,13 @@ export const updatePlatformStore = createServerFn({ method: "POST" })
           message: "O teste só pode ser ajustado para lojas em período grátis ou expirado.",
         };
     }
-    const { error: storeError } = await context.admin
+    const { error: storeError } = await admin
       .from("stores")
       .update({ name: data.name.trim(), updated_at: new Date().toISOString() })
       .eq("id", data.storeId);
     if (storeError) return { success: false as const, message: "Não foi possível salvar o nome." };
     if (data.trialDays !== undefined) {
-      const { error } = await context.admin
+      const { error } = await admin
         .from("subscriptions")
         .update({
           plan_key: "trial",
@@ -280,8 +306,8 @@ export const getBillingAvailability = createServerFn({ method: "GET" }).handler(
   mercadopagoEnabled: Boolean(
     process.env["MERCADOPAGO_ACCESS_TOKEN"] &&
     process.env["MERCADOPAGO_WEBHOOK_SECRET"] &&
-    process.env["SUPABASE_URL"] &&
-    process.env["SUPABASE_PUBLISHABLE_KEY"] &&
+    supabaseUrl() &&
+    publishableKey() &&
     serviceKey(),
   ),
 }));
@@ -610,7 +636,7 @@ export async function handleMercadoPagoWebhook(request: Request) {
   const dataId = new URL(request.url).searchParams.get("data.id") ?? "";
   if (!mpToken || !(await isValidMercadoPagoSignature(request, dataId)))
     return new Response("Assinatura inválida", { status: 401 });
-  const url = process.env["SUPABASE_URL"];
+  const url = supabaseUrl();
   const key = serviceKey();
   if (!url || !key) return new Response("Servidor não configurado", { status: 503 });
   const { createClient } = await import("@supabase/supabase-js");

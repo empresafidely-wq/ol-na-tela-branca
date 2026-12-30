@@ -39,7 +39,22 @@ type AdminDashboard = {
     } | null;
   }[];
 };
+type AdminAccessResult = {
+  authorized: false;
+  configured: boolean;
+  reason: "configuration_or_session" | "admin_lookup_failed" | "not_authorized";
+};
 type StoreEdit = { name: string; trialDays: string };
+
+function adminAccessMessage(result: AdminAccessResult) {
+  if (!result.configured)
+    return "O servidor ainda não recebeu as configurações do Supabase. Confira SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY e o segredo CARIMBOU_SUPABASE_SECRET_KEY (ou KEYSUP) na publicação da Lovable.";
+  if (result.reason === "admin_lookup_failed")
+    return "Sua sessão foi reconhecida, mas o servidor não conseguiu consultar a lista de administradores. Confira se a chave privada do Supabase está correta e se a tabela platform_admins está disponível.";
+  if (result.reason === "not_authorized")
+    return "Esta conta entrou, mas o e-mail não está autorizado como administrador. Confira se empresafidely@gmail.com está ativo na tabela platform_admins.";
+  return "Não consegui validar sua sessão com o Supabase. Entre novamente. Se continuar, confira as configurações do Supabase no servidor da publicação.";
+}
 
 function money(value: number) {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -80,9 +95,7 @@ function AdminPage() {
       }
     } else {
       setDashboard(null);
-      setNotice(
-        "Acesso não liberado. Entre com empresafidely@gmail.com e confirme se a migration de administração já foi aplicada no Supabase.",
-      );
+      setNotice(adminAccessMessage(result as AdminAccessResult));
     }
     setLoading(false);
   }
