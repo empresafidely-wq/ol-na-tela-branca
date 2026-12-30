@@ -60,6 +60,7 @@ function SettingsPage() {
   const [interval, setInterval] = useState("240");
   const [perDay, setPerDay] = useState("1");
   const [inactive, setInactive] = useState("30");
+  const [stampCount, setStampCount] = useState("10");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [feature, setFeature] = useState({
@@ -67,6 +68,10 @@ function SettingsPage() {
     teamInviteEnabled: false,
     mercadoPagoConfigured: false,
   });
+  const previewStampCount = Math.min(
+    30,
+    Math.max(5, Number(stampCount) || store?.stamps_required || 10),
+  );
 
   useEffect(() => {
     if (!store) return;
@@ -76,6 +81,7 @@ function SettingsPage() {
     setInterval(String(store.stamp_interval_minutes));
     setPerDay(String(store.max_stamps_per_day));
     setInactive(String(store.inactive_days));
+    setStampCount(String(store.stamps_required));
     void getOptionalFeatureStatus().then(setFeature);
   }, [store]);
 
@@ -117,13 +123,33 @@ function SettingsPage() {
         inactive_days: Number(inactive),
       })
       .eq("id", store.id);
+    if (updateError) {
+      setBusy(false);
+      setNotice(updateError.message);
+      return;
+    }
+    if (Number(stampCount) !== store.stamps_required) {
+      const { error: programError } = await appSupabase.rpc("update_store_card", {
+        p_store_id: store.id,
+        p_reward_name: store.reward_name,
+        p_stamps_required: Number(stampCount),
+        p_brand_color: store.brand_color,
+      });
+      if (programError) {
+        setBusy(false);
+        setNotice(
+          programError.message.includes("5, 8 ou 10") ||
+            programError.message.includes("stamps_required")
+            ? "Os outros dados foram salvos, mas o banco ainda precisa da atualização para aceitar metas de 5 a 30 carimbos."
+            : `Os outros dados foram salvos, mas a quantidade de carimbos não mudou: ${programError.message}`,
+        );
+        await reload();
+        return;
+      }
+    }
     setBusy(false);
-    setNotice(
-      updateError
-        ? updateError.message
-        : "Configurações salvas. Nome e logo aparecem no cartão digital.",
-    );
-    if (!updateError) await reload();
+    setNotice("Configurações salvas. A meta e o visual dos cartões foram atualizados.");
+    await reload();
   }
 
   return (
@@ -181,12 +207,12 @@ function SettingsPage() {
                   </div>
                   <div className="relative mt-5 rounded-2xl bg-black/15 px-3 py-4 sm:px-4">
                     <div className="grid grid-cols-5 gap-2 sm:gap-3">
-                      {Array.from({ length: store.stamps_required }, (_, index) => (
+                      {Array.from({ length: previewStampCount }, (_, index) => (
                         <span
                           key={index}
                           className="grid aspect-square max-h-12 place-items-center rounded-full bg-white/[0.08] text-white/40 shadow-[0_6px_11px_-6px_rgba(0,0,0,0.5)]"
                         >
-                          {index === store.stamps_required - 1 ? (
+                          {index === previewStampCount - 1 ? (
                             <Gift aria-hidden="true" className="size-7" />
                           ) : (
                             <span
@@ -200,7 +226,7 @@ function SettingsPage() {
                       ))}
                     </div>
                     <p className="mt-3 text-right text-xs font-medium text-white/75">
-                      0 de {store.stamps_required} carimbos
+                      0 de {stampCount} carimbos
                     </p>
                   </div>
                   <div className="relative mt-4 border-t border-white/15 pt-4">
@@ -311,6 +337,24 @@ function SettingsPage() {
                     }}
                   />
                 </div>
+                <label className="block text-sm font-semibold text-[#14255c]">
+                  Carimbos para liberar o prêmio
+                  <input
+                    type="number"
+                    min="5"
+                    max="30"
+                    step="1"
+                    required
+                    value={stampCount}
+                    onChange={(event) => setStampCount(event.target.value)}
+                    className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4"
+                  />
+                  <span className="mt-1 block text-xs font-normal leading-5 text-slate-500">
+                    Escolha de 5 a 30 carimbos. A mudança atualiza os cartões em andamento e
+                    considera os carimbos já registrados. Se a nova meta ficar abaixo do saldo
+                    atual, o cartão conclui e o prêmio fica disponível.
+                  </span>
+                </label>
                 <label className="block text-sm font-semibold text-[#14255c]">
                   Intervalo mínimo entre carimbos (horas)
                   <input
