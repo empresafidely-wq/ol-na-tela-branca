@@ -693,10 +693,10 @@ function DashboardPage() {
                       <img
                         src={store.logo_url}
                         alt={`Logo da loja ${store.name}`}
-                        className="size-14 rounded-2xl border border-white/60 bg-white object-cover shadow-md"
+                        className="size-16 rounded-2xl border border-white/60 bg-white object-cover shadow-md"
                       />
                     ) : (
-                      <span className="grid size-14 place-items-center rounded-2xl border border-white/40 bg-white/15 text-2xl font-extrabold shadow-md">
+                      <span className="grid size-16 place-items-center rounded-2xl border border-white/40 bg-white/15 text-2xl font-extrabold shadow-md">
                         {store.name.trim().charAt(0).toLocaleUpperCase("pt-BR")}
                       </span>
                     )}
@@ -710,11 +710,11 @@ function DashboardPage() {
                   <p className="mx-auto mt-5 max-w-[18rem] text-sm font-semibold leading-5 text-white/90">
                     Aponte a câmera e comece a juntar carimbos
                   </p>
-                  <div className="mx-auto mt-4 grid size-56 max-w-full place-items-center rounded-[1.35rem] bg-white p-3 shadow-[0_12px_26px_-14px_rgba(0,0,0,.45)]">
+                  <div className="store-qr-code mx-auto mt-4 grid size-64 max-w-full place-items-center rounded-[1.35rem] bg-white p-3 shadow-[0_12px_26px_-14px_rgba(0,0,0,.45)]">
                     {publicCardUrl ? (
                       <QRCodeSVG
                         value={publicCardUrl}
-                        size={192}
+                        size={224}
                         level="H"
                         includeMargin
                         title={`QR para cadastro na loja ${store.name}`}
@@ -746,7 +746,7 @@ function DashboardPage() {
                   </button>
                 </div>
               </div>
-              <style>{`@media print { @page { size: A5 portrait; margin: 12mm; } body * { visibility: hidden !important; } #store-qr-print, #store-qr-print * { visibility: visible !important; } #store-qr-print { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; width: 100%; max-width: 112mm; height: 170mm; margin: auto; border: 0 !important; box-shadow: none !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; } }`}</style>
+              <style>{`@media print { @page { size: A4 portrait; margin: 6mm; } body * { visibility: hidden !important; } #store-qr-print, #store-qr-print * { visibility: visible !important; } #store-qr-print { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 5mm; box-sizing: border-box; width: 198mm; max-width: none; height: 285mm; margin: 0; padding: 12mm 10mm; border: 0 !important; border-radius: 8mm !important; box-shadow: none !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; } #store-qr-print > div:first-child img, #store-qr-print > div:first-child > span { width: 30mm !important; height: 30mm !important; border-radius: 7mm !important; } #store-qr-print > div:first-child p:first-child { font-size: 30pt !important; line-height: 1.05 !important; } #store-qr-print > div:first-child p:last-child { font-size: 16pt !important; } #store-qr-print > p:nth-child(2) { max-width: none !important; margin: 4mm 0 0 !important; font-size: 18pt !important; line-height: 1.25 !important; } #store-qr-print .store-qr-code { width: 158mm !important; height: 158mm !important; max-width: none !important; margin: 0 auto !important; padding: 4mm !important; border-radius: 7mm !important; } #store-qr-print .store-qr-code svg { width: 150mm !important; height: 150mm !important; } #store-qr-print > p:last-child { margin: 0 !important; font-size: 15pt !important; letter-spacing: .12em !important; } }`}</style>
             </section>
             {role === "staff" && (
               <p className="mt-4 text-sm text-slate-500">
