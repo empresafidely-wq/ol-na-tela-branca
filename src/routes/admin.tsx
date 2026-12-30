@@ -5,6 +5,7 @@ import { appSupabase } from "@/lib/supabase-app";
 import {
   loadAdminDashboard,
   savePlatformTrialDays,
+  updateActivePlanEndDates,
   updatePlatformStore,
 } from "@/lib/platform.server";
 
@@ -18,6 +19,7 @@ type AdminDashboard = {
     stores: number;
     trial: number;
     paid: number;
+    activeSubscriptions: number;
     activeCustomers: number;
     receivedThisMonth: number;
   };
@@ -74,6 +76,7 @@ function AdminPage() {
   const [accessToken, setAccessToken] = useState("");
   const [dashboard, setDashboard] = useState<AdminDashboard | null>(null);
   const [trialDays, setTrialDays] = useState("7");
+  const [activePlanEndAt, setActivePlanEndAt] = useState("");
   const [edits, setEdits] = useState<Record<string, StoreEdit>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -148,6 +151,34 @@ function AdminPage() {
     });
     setBusy(false);
     setNotice(result.success ? "Padrão de teste grátis salvo para novas lojas." : result.message);
+    if (result.success) await load(accessToken);
+  }
+
+  async function saveActivePlanEndDates(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!activePlanEndAt || !dashboard) return;
+    const date = new Date(activePlanEndAt);
+    if (Number.isNaN(date.getTime())) {
+      setNotice("Escolha uma data e horário válidos.");
+      return;
+    }
+    const count = dashboard.metrics.activeSubscriptions;
+    if (
+      !window.confirm(
+        `Aplicar ${date.toLocaleString("pt-BR")} como vencimento para ${count} plano(s) com assinatura ativa? Use uma data passada para simular o bloqueio.`,
+      )
+    )
+      return;
+    setBusy(true);
+    const result = await updateActivePlanEndDates({
+      data: { accessToken, currentPeriodEndsAt: date.toISOString() },
+    });
+    setBusy(false);
+    setNotice(
+      result.success
+        ? `Data atualizada para ${result.updatedCount} plano(s). Reabra ou atualize o painel da loja para conferir o bloqueio.`
+        : result.message,
+    );
     if (result.success) await load(accessToken);
   }
 
@@ -322,6 +353,43 @@ function AdminPage() {
                     className="min-h-11 rounded-xl bg-[#14255c] px-4 text-sm font-bold text-white disabled:opacity-60"
                   >
                     Salvar
+                  </button>
+                </form>
+              </div>
+            </section>
+
+            <section className="mt-4 rounded-2xl border border-amber-200 bg-white p-5">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="max-w-2xl">
+                  <h2 className="text-lg font-bold text-[#14255c]">
+                    Testar vencimento dos planos ativos
+                  </h2>
+                  <p className="mt-1 text-sm leading-6 text-slate-600">
+                    Define a mesma data de vencimento para todas as assinaturas com status ativo (
+                    {dashboard.metrics.activeSubscriptions}). Uma data passada simula o bloqueio;
+                    uma data futura permite conferir a liberação. Isso altera o acesso real dessas
+                    lojas até a data ser atualizada novamente.
+                  </p>
+                </div>
+                <form
+                  onSubmit={saveActivePlanEndDates}
+                  className="flex w-full flex-wrap items-end gap-2 sm:w-auto"
+                >
+                  <label className="min-w-56 flex-1 text-sm font-semibold text-[#14255c] sm:flex-none">
+                    Vencimento para todos
+                    <input
+                      type="datetime-local"
+                      value={activePlanEndAt}
+                      onChange={(event) => setActivePlanEndAt(event.target.value)}
+                      required
+                      className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3"
+                    />
+                  </label>
+                  <button
+                    disabled={busy || dashboard.metrics.activeSubscriptions === 0}
+                    className="min-h-11 rounded-xl bg-[#14255c] px-4 text-sm font-bold text-white disabled:opacity-60"
+                  >
+                    Aplicar aos planos ativos
                   </button>
                 </form>
               </div>

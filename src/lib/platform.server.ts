@@ -12,6 +12,9 @@ const storeUpdateSchema = accessSchema.extend({
   trialDays: z.number().int().min(1).max(90).optional(),
 });
 const settingsSchema = accessSchema.extend({ trialDays: z.number().int().min(1).max(90) });
+const activePlanEndDateSchema = accessSchema.extend({
+  currentPeriodEndsAt: z.string().datetime({ offset: true }),
+});
 const checkoutSchema = accessSchema.extend({
   storeId: z.string().uuid(),
   method: z.enum(["pix", "card"]),
@@ -221,6 +224,9 @@ export const loadAdminDashboard = createServerFn({ method: "GET" })
             (!subscription.current_period_ends_at ||
               Date.parse(subscription.current_period_ends_at) > Date.now()),
         ).length,
+        activeSubscriptions: subscriptions.filter(
+          (subscription) => subscription.status === "active",
+        ).length,
         activeCustomers,
         receivedThisMonth,
       },
@@ -262,6 +268,30 @@ export const savePlatformTrialDays = createServerFn({ method: "POST" })
     if (error)
       return { success: false as const, message: "Não foi possível salvar os dias de teste." };
     return { success: true as const };
+  });
+
+export const updateActivePlanEndDates = createServerFn({ method: "POST" })
+  .validator((data: unknown) => activePlanEndDateSchema.parse(data))
+  .handler(async ({ data }) => {
+    const authorization = await requirePlatformAdmin(data.accessToken);
+    if (!authorization.context)
+      return { success: false as const, message: "Acesso administrativo negado." };
+
+    const { data: updated, error } = await authorization.context.admin
+      .from("subscriptions")
+      .update({
+        current_period_ends_at: data.currentPeriodEndsAt,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("status", "active")
+      .select("store_id");
+
+    if (error)
+      return {
+        success: false as const,
+        message: "Não foi possível atualizar as datas dos planos ativos.",
+      };
+    return { success: true as const, updatedCount: updated?.length ?? 0 };
   });
 
 export const updatePlatformStore = createServerFn({ method: "POST" })

@@ -111,5 +111,46 @@ export function useStoreAccess({ allowExpired = false }: { allowExpired?: boolea
   useEffect(() => {
     void load();
   }, [load]);
+
+  const selectedStoreId = store?.id;
+  const refreshEntitlement = useCallback(async () => {
+    if (allowExpired || !selectedStoreId) return;
+    const { data: subscription, error: subscriptionError } = await appSupabase
+      .from("subscriptions")
+      .select("status,trial_ends_at,current_period_ends_at")
+      .eq("store_id", selectedStoreId)
+      .maybeSingle();
+    if (subscriptionError || !subscription) return;
+    setStore((current) =>
+      current?.id === selectedStoreId
+        ? {
+            ...current,
+            entitled: hasStoreEntitlement({
+              status: subscription.status,
+              trialEndsAt: subscription.trial_ends_at,
+              currentPeriodEndsAt: subscription.current_period_ends_at,
+            }),
+            subscription_status: subscription.status,
+            trial_ends_at: subscription.trial_ends_at,
+            current_period_ends_at: subscription.current_period_ends_at,
+          }
+        : current,
+    );
+  }, [allowExpired, selectedStoreId]);
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") void refreshEntitlement();
+    };
+    const interval = window.setInterval(refresh, 20_000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [refreshEntitlement]);
+
   return { store, role, loading, error, reload: load };
 }
