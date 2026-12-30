@@ -181,7 +181,7 @@ function CustomerCardPage() {
         ) : (
           <>
             <div
-              className="mt-7 rounded-3xl p-6 text-white"
+              className="mt-7 rounded-3xl border border-white/25 p-6 text-white shadow-[0_24px_42px_-18px_rgba(14,26,56,0.55),inset_0_1px_0_rgba(255,255,255,0.32)] [transform:perspective(1100px)_rotateX(2deg)]"
               style={{ backgroundColor: value.store.brand_color }}
             >
               <div className="flex items-center gap-3">
@@ -211,12 +211,18 @@ function CustomerCardPage() {
                 {Array.from({ length: value.stamps_required }, (_, index) => (
                   <span
                     key={index}
-                    className={`grid aspect-square place-items-center rounded-xl border border-white/20 ${index < value.stamp_balance ? "bg-[#ffd44f] text-[#fff6d0] shadow-[0_5px_14px_-5px_rgba(255,212,79,0.9)]" : "bg-white/10 text-white/35"}`}
+                    className={`grid aspect-square place-items-center rounded-xl border border-white/20 transition-transform hover:-translate-y-1 ${index < value.stamp_balance ? "-translate-y-0.5 bg-gradient-to-b from-[#ffe98c] via-[#ffd44f] to-[#efad12] text-[#fff9d6] shadow-[0_9px_15px_-5px_rgba(8,22,48,0.55)]" : "bg-white/10 text-white/35 shadow-[0_6px_11px_-6px_rgba(0,0,0,0.6)]"}`}
                   >
                     {index === value.stamps_required - 1 ? (
-                      <Gift aria-hidden="true" className="size-5" />
+                      <Gift
+                        aria-hidden="true"
+                        className="size-7 drop-shadow-[0_3px_3px_rgba(0,0,0,0.35)]"
+                      />
                     ) : (
-                      <Star aria-hidden="true" className="size-5 fill-current" />
+                      <Star
+                        aria-hidden="true"
+                        className="size-7 fill-current drop-shadow-[0_3px_3px_rgba(0,0,0,0.3)]"
+                      />
                     )}
                   </span>
                 ))}

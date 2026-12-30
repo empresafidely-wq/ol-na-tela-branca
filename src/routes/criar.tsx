@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Gift, Heart, QrCode, Sparkles, Star, Store } from "lucide-react";
+import { ArrowLeft, ArrowRight, Gift, Heart, QrCode, Sparkles, Star } from "lucide-react";
 import { appSupabase, errorMessage } from "@/lib/supabase-app";
 
 export const Route = createFileRoute("/criar")({ component: CreateStorePage });
@@ -162,13 +162,7 @@ function CreateStorePage() {
           </span>
         </header>
 
-        <section
-          aria-label="Criação em três passos"
-          className="relative mt-6 flex items-center justify-center gap-2.5 text-center sm:mt-8"
-        >
-          <span className="grid size-8 place-items-center rounded-xl border border-white/20 bg-white/15 text-[#ffe078] shadow-sm">
-            <Store aria-hidden="true" className="size-4" />
-          </span>
+        <section aria-label="Criação em três passos" className="relative mt-6 text-center sm:mt-8">
           <p className="text-base font-extrabold leading-tight sm:text-lg">
             Só <span className="text-[#ffe078]">3 passos</span> para fidelizar os seus clientes
           </p>
@@ -176,19 +170,27 @@ function CreateStorePage() {
 
         <div className="mx-auto mt-5 grid max-w-xl gap-4 sm:mt-7 sm:gap-5">
           <section aria-label="Exemplo do cartão fidelidade">
-            <div>
+            <div className="relative isolate px-1 pb-4 pt-1 [perspective:1100px]">
               <div
-                className="relative overflow-hidden rounded-[1.8rem] border border-white/25 p-4 text-white shadow-[0_22px_44px_-24px_rgba(0,54,36,0.75)] transition-colors sm:p-5"
+                aria-hidden="true"
+                className="absolute inset-x-7 bottom-1 h-7 rounded-[50%] bg-[#063b29]/60 blur-xl"
+              />
+              <div
+                className="relative overflow-hidden rounded-[1.8rem] border border-white/30 p-4 text-white shadow-[0_28px_48px_-20px_rgba(0,40,26,0.8),inset_0_1px_0_rgba(255,255,255,0.35)] transition-transform duration-300 [transform:perspective(1100px)_rotateX(2deg)] hover:[transform:perspective(1100px)_rotateX(0deg)_translateY(-3px)] sm:rounded-[2rem] sm:p-5"
                 style={{
                   background: `linear-gradient(135deg, ${color} 0%, #17633f 62%, #064b32 100%)`,
                 }}
               >
                 <div className="absolute -right-8 -top-10 size-36 rounded-full border border-white/10 bg-white/5" />
                 <div className="absolute -bottom-16 right-16 size-40 rounded-full border border-white/10" />
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/[0.11] to-transparent" />
                 <div className="relative flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-white/70 bg-[#fff8df] text-[#f4b900] shadow-md">
-                      <Star aria-hidden="true" className="size-6 fill-current" />
+                    <span className="grid size-14 shrink-0 place-items-center rounded-full border-2 border-white/80 bg-gradient-to-br from-[#fffef4] to-[#f1e8c9] text-[#f4b900] shadow-[0_9px_16px_-6px_rgba(0,24,16,0.55),inset_0_2px_3px_rgba(255,255,255,0.9)]">
+                      <Star
+                        aria-hidden="true"
+                        className="size-8 fill-current drop-shadow-[0_3px_3px_rgba(159,111,0,0.35)]"
+                      />
                     </span>
                     <div className="min-w-0">
                       <p className="truncate font-bold">{name || "Ateliê Aurora"}</p>
@@ -205,12 +207,12 @@ function CreateStorePage() {
                     <span
                       key={index}
                       aria-hidden="true"
-                      className={`grid aspect-square max-h-10 place-items-center rounded-full ${index < 2 ? "text-[#ffd44f] drop-shadow-[0_3px_5px_rgba(255,212,79,0.45)]" : "text-white/25"}`}
+                      className={`grid aspect-square max-h-12 place-items-center rounded-full transition-transform ${index < 2 ? "-translate-y-1 bg-gradient-to-br from-[#ffe990]/30 to-[#f4b900]/10 text-[#ffd44f] drop-shadow-[0_8px_7px_rgba(0,24,16,0.55)]" : index === Number(required) - 1 ? "translate-y-0.5 bg-white/[0.08] text-white/35 drop-shadow-[0_6px_5px_rgba(0,24,16,0.45)]" : "bg-white/[0.06] text-white/30 drop-shadow-[0_6px_5px_rgba(0,24,16,0.42)]"}`}
                     >
                       {index === Number(required) - 1 ? (
-                        <Gift className="size-4" />
+                        <Gift className="size-7 drop-shadow-[0_3px_3px_rgba(0,24,16,0.55)]" />
                       ) : (
-                        <Star className="size-4 fill-current" />
+                        <Star className="size-7 fill-current drop-shadow-[0_3px_3px_rgba(149,100,0,0.45)]" />
                       )}
                     </span>
                   ))}
