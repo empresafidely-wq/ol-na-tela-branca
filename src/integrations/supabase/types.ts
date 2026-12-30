@@ -424,6 +424,113 @@ export type Database = {
           },
         ]
       }
+      platform_admins: {
+        Row: {
+          active: boolean
+          created_at: string
+          email: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          email: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          email?: string
+        }
+        Relationships: []
+      }
+      platform_payments: {
+        Row: {
+          amount: number
+          created_at: string
+          currency: string
+          expires_at: string | null
+          external_reference: string
+          id: string
+          paid_at: string | null
+          payment_method: string
+          pix_qr_code: string | null
+          pix_qr_code_base64: string | null
+          plan_key: string
+          provider: string
+          provider_payment_id: string
+          status: string
+          store_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          currency?: string
+          expires_at?: string | null
+          external_reference: string
+          id?: string
+          paid_at?: string | null
+          payment_method: string
+          pix_qr_code?: string | null
+          pix_qr_code_base64?: string | null
+          plan_key?: string
+          provider: string
+          provider_payment_id: string
+          status?: string
+          store_id: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          currency?: string
+          expires_at?: string | null
+          external_reference?: string
+          id?: string
+          paid_at?: string | null
+          payment_method?: string
+          pix_qr_code?: string | null
+          pix_qr_code_base64?: string | null
+          plan_key?: string
+          provider?: string
+          provider_payment_id?: string
+          status?: string
+          store_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_payments_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_settings: {
+        Row: {
+          id: boolean
+          monthly_price: number
+          trial_days: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          monthly_price?: number
+          trial_days?: number
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          monthly_price?: number
+          trial_days?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       programs: {
         Row: {
           active: boolean
@@ -861,6 +968,10 @@ export type Database = {
           created_at: string
           current_period_ends_at: string | null
           id: string
+          mercadopago_external_reference: string | null
+          mercadopago_preapproval_id: string | null
+          payment_method: string | null
+          payment_provider: string | null
           plan_key: string
           status: string
           store_id: string
@@ -875,6 +986,10 @@ export type Database = {
           created_at?: string
           current_period_ends_at?: string | null
           id?: string
+          mercadopago_external_reference?: string | null
+          mercadopago_preapproval_id?: string | null
+          payment_method?: string | null
+          payment_provider?: string | null
           plan_key?: string
           status?: string
           store_id: string
@@ -888,6 +1003,10 @@ export type Database = {
           created_at?: string
           current_period_ends_at?: string | null
           id?: string
+          mercadopago_external_reference?: string | null
+          mercadopago_preapproval_id?: string | null
+          payment_method?: string | null
+          payment_provider?: string | null
           plan_key?: string
           status?: string
           store_id?: string

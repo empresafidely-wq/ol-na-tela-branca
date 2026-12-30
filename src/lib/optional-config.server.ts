@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { createServiceFetch } from "@/lib/supabase-service-fetch";
 
 export const getOptionalFeatureStatus = createServerFn({ method: "GET" }).handler(() => ({
   publicSupabaseConfigured: Boolean(
@@ -62,6 +63,7 @@ export const inviteStaff = createServerFn({ method: "POST" })
         message: "Somente o dono pode convidar atendentes.",
       };
     const admin = createClient(url, serviceKey, {
+      global: { fetch: createServiceFetch(serviceKey) },
       auth: { persistSession: false, autoRefreshToken: false },
     }) as unknown as SupabaseClient;
     const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(

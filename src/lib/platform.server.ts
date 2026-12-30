@@ -3,6 +3,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { PAID_PLANS } from "@/lib/plan-catalog";
+import { createServiceFetch } from "@/lib/supabase-service-fetch";
 
 const accessSchema = z.object({ accessToken: z.string().min(20) });
 const storeUpdateSchema = accessSchema.extend({
@@ -63,23 +64,6 @@ function addOneMonth(from = new Date()) {
   result.setUTCDate(Math.min(originalDay, lastDayOfTargetMonth));
   return result;
 }
-
-function serviceFetch(key: string): typeof fetch {
-  return (input, init) => {
-    const headers = new Headers(
-      typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined,
-    );
-    if (init?.headers) new Headers(init.headers).forEach((value, name) => headers.set(name, value));
-    if (
-      (key.startsWith("sb_secret_") || key.startsWith("sb_publishable_")) &&
-      headers.get("Authorization") === `Bearer ${key}`
-    )
-      headers.delete("Authorization");
-    headers.set("apikey", key);
-    return fetch(input, { ...init, headers });
-  };
-}
-
 async function clients(accessToken: string) {
   const url = supabaseUrl();
   const publicKey = publishableKey();
@@ -94,7 +78,7 @@ async function clients(accessToken: string) {
   const email = data.user?.email?.trim().toLowerCase();
   if (error || !data.user || !email) return null;
   const admin = createClient(url, key, {
-    global: { fetch: serviceFetch(key) },
+    global: { fetch: createServiceFetch(key) },
     auth: { persistSession: false, autoRefreshToken: false },
   }) as unknown as SupabaseClient;
   return { caller, admin, identity: { id: data.user.id, email } satisfies AdminIdentity };
@@ -738,7 +722,7 @@ export async function handleMercadoPagoWebhook(request: Request) {
   if (!url || !key) return new Response("Servidor não configurado", { status: 503 });
   const { createClient } = await import("@supabase/supabase-js");
   const admin = createClient(url, key, {
-    global: { fetch: serviceFetch(key) },
+    global: { fetch: createServiceFetch(key) },
     auth: { persistSession: false, autoRefreshToken: false },
   }) as unknown as SupabaseClient;
   const eventType = new URL(request.url).searchParams.get("type") ?? "";
