@@ -9,6 +9,14 @@
 @source "../src";
 @import "tw-animate-css";
 
+/* Hide the Lovable editor badge on the published app. */
+#lovable-badge,
+aside#lovable-badge {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 /*
