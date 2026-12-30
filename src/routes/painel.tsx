@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { QRCodeSVG } from "qrcode.react";
+import { Gift, Star } from "lucide-react";
 import { appSupabase } from "@/lib/supabase-app";
 import { normalizeCustomerPhone } from "@/lib/customer-phone";
 import { PanelFrame, PanelState } from "@/components/panel-nav";
@@ -22,6 +23,24 @@ function recoveryChoices(code: string) {
     choices.add(String(crypto.getRandomValues(new Uint8Array(1))[0]! % 100).padStart(2, "0"));
   return Array.from(choices).sort();
 }
+
+const segmentIcons: Record<string, string> = {
+  cilios: "👁️",
+  unhas: "💅",
+  salao: "💇",
+  estetica: "🌷",
+  barbearia: "💈",
+  cafe: "☕",
+  padaria: "🧁",
+  restaurante: "🍔",
+  acai: "🍦",
+  roupas: "👕",
+  costura: "🧵",
+  pet: "🐾",
+  "lava-rapido": "🚙",
+  academia: "🏋️",
+  outro: "✨",
+};
 
 function DashboardPage() {
   const { store, role, loading, error } = useStoreAccess();
@@ -356,6 +375,96 @@ function DashboardPage() {
                   <p className="mt-2 text-3xl font-extrabold text-[#14255c]">{value}</p>
                 </article>
               ))}
+            </section>
+            <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-bold text-[#14255c]">Prévia do cartão digital</h2>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Veja o nome, a logo, o segmento, os carimbos e o prêmio como aparecem para o
+                    cliente.
+                  </p>
+                </div>
+                <Link
+                  to="/configuracoes"
+                  className="inline-flex min-h-10 items-center rounded-xl border border-slate-300 px-4 text-sm font-semibold text-[#14255c]"
+                >
+                  Personalizar cartão
+                </Link>
+              </div>
+              <div className="mx-auto mt-5 max-w-xl [perspective:1100px]">
+                <div
+                  className="relative overflow-hidden rounded-[1.8rem] border border-white/30 p-4 text-white shadow-[0_28px_48px_-20px_rgba(0,40,26,0.55),inset_0_1px_0_rgba(255,255,255,0.35)] [transform:perspective(1100px)_rotateX(2deg)] sm:p-5"
+                  style={{
+                    background: `linear-gradient(135deg, ${store.brand_color} 0%, color-mix(in srgb, ${store.brand_color} 72%, #073d2a) 62%, #064b32 100%)`,
+                  }}
+                >
+                  <div className="pointer-events-none absolute -right-8 -top-10 size-36 rounded-full border border-white/10 bg-white/5" />
+                  <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/[0.11] to-transparent" />
+                  <div className="relative flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-white/80 bg-gradient-to-br from-[#fffef4] to-[#f1e8c9] text-2xl shadow-[0_9px_16px_-6px_rgba(0,24,16,0.55)]">
+                        {store.logo_url ? (
+                          <img
+                            src={store.logo_url}
+                            alt={`Logo de ${store.name}`}
+                            className="size-full object-cover"
+                          />
+                        ) : (
+                          (segmentIcons[store.business_type] ??
+                          store.name.slice(0, 1).toUpperCase())
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-lg font-extrabold">{store.name}</p>
+                        <p className="text-xs text-white/75">Cartão fidelidade</p>
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-2xl font-extrabold leading-none">
+                        2/{store.stamps_required}
+                      </p>
+                      <p className="mt-1 text-[11px] text-white/75">carimbos</p>
+                    </div>
+                  </div>
+                  <div className="relative mt-4 grid grid-cols-5 gap-2 rounded-2xl bg-black/15 px-3 py-3 sm:gap-2.5 sm:px-4">
+                    {Array.from({ length: store.stamps_required }, (_, index) => (
+                      <span
+                        key={index}
+                        className={`grid aspect-square max-h-12 place-items-center rounded-full ${index < 2 ? "-translate-y-1 bg-gradient-to-br from-[#ffe990]/30 to-[#f4b900]/10 text-[#ffd44f] drop-shadow-[0_8px_7px_rgba(0,24,16,0.55)]" : "bg-white/[0.07] text-white/35 drop-shadow-[0_6px_5px_rgba(0,24,16,0.4)]"}`}
+                      >
+                        {index === store.stamps_required - 1 ? (
+                          <Gift
+                            aria-hidden="true"
+                            className="size-7 drop-shadow-[0_3px_3px_rgba(0,24,16,0.5)]"
+                          />
+                        ) : (
+                          <Star
+                            aria-hidden="true"
+                            className="size-7 fill-current drop-shadow-[0_3px_3px_rgba(0,24,16,0.5)]"
+                          />
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="relative mt-3 flex items-end justify-between gap-3 border-t border-white/15 pt-3">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/65">
+                        Prêmio
+                      </p>
+                      <p className="mt-1 truncate text-sm font-bold sm:text-base">
+                        {store.reward_name}
+                      </p>
+                    </div>
+                    <span className="grid size-11 shrink-0 place-items-center rounded-xl border-2 border-white/80 bg-white text-[#14255c] shadow-sm">
+                      <Gift aria-hidden="true" className="size-6" />
+                    </span>
+                  </div>
+                </div>
+                <p className="mt-2 text-center text-xs text-slate-500">
+                  Exemplo visual · os carimbos mostrados são ilustrativos
+                </p>
+              </div>
             </section>
             {role === "owner" && (
               <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5">

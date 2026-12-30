@@ -8,6 +8,9 @@ export type StoreAccess = {
   slug: string;
   brand_color: string;
   logo_url: string | null;
+  business_type: string;
+  reward_name: string;
+  stamps_required: number;
   stamp_interval_minutes: number;
   max_stamps_per_day: number;
   inactive_days: number;
@@ -33,7 +36,7 @@ export function useStoreAccess({ allowExpired = false }: { allowExpired?: boolea
     const { data: stores, error: storesError } = await appSupabase
       .from("stores")
       .select(
-        "id,name,slug,brand_color,logo_url,stamp_interval_minutes,max_stamps_per_day,inactive_days",
+        "id,name,slug,brand_color,logo_url,business_type,stamp_interval_minutes,max_stamps_per_day,inactive_days",
       )
       .limit(20);
     if (storesError) {
@@ -81,7 +84,17 @@ export function useStoreAccess({ allowExpired = false }: { allowExpired?: boolea
         }
       }
     }
-    setStore(selected as StoreAccess);
+    const { data: program } = await appSupabase
+      .from("programs")
+      .select("reward_name,stamps_required")
+      .eq("store_id", selected.id)
+      .eq("active", true)
+      .maybeSingle();
+    setStore({
+      ...(selected as Omit<StoreAccess, "reward_name" | "stamps_required">),
+      reward_name: program?.reward_name ?? "Prêmio especial",
+      stamps_required: program?.stamps_required ?? 10,
+    });
     setRole(member?.role === "owner" ? "owner" : "staff");
     setLoading(false);
   }, [allowExpired, navigate]);
