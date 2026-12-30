@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Eye, EyeOff } from "lucide-react";
+import { BrandMark } from "@/components/brand-mark";
 import { appSupabase, errorMessage } from "@/lib/supabase-app";
 
 export const Route = createFileRoute("/entrar")({ component: SignInPage });
@@ -49,7 +50,7 @@ function SignInPage() {
     <main className="grid min-h-screen place-items-center bg-[#f7f8fc] px-5 py-10 text-[#111a38]">
       <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <Link to="/" className="text-xl font-extrabold text-[#14255c]">
-          Carimbou<span className="text-[#ff5c26]">.</span>
+          <BrandMark />
         </Link>
         <h1 className="mt-7 text-3xl font-bold text-[#14255c]">
           {creating ? "Criar seu acesso" : "Entrar na sua loja"}

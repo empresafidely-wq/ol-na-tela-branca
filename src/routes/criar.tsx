@@ -7,12 +7,12 @@ import {
   Eye,
   EyeOff,
   Gift,
-  Heart,
   ImagePlus,
   QrCode,
   Sparkles,
 } from "lucide-react";
 import { appSupabase, errorMessage } from "@/lib/supabase-app";
+import { BrandMark } from "@/components/brand-mark";
 
 export const Route = createFileRoute("/criar")({ component: CreateStorePage });
 
@@ -240,12 +240,7 @@ function CreateStorePage() {
             to="/"
             className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight text-white"
           >
-            <span className="grid size-9 place-items-center rounded-2xl border border-white/20 bg-white/10 text-[#ffe078]">
-              <Heart aria-hidden="true" className="size-4 fill-current" />
-            </span>
-            <span>
-              Carimbou<span className="text-[#ffe078]">.</span>
-            </span>
+            <BrandMark />
           </Link>
           <span className="hidden items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-medium text-white/90 shadow-sm sm:inline-flex">
             <Sparkles aria-hidden="true" className="size-3.5 text-[#ffe078]" />

@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { appSupabase } from "@/lib/supabase-app";
+import { BrandMark } from "@/components/brand-mark";
 
 const items = [
   ["/painel", "Início"],
@@ -64,7 +65,7 @@ export function PanelFrame({
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
           <Link to="/" className="text-xl font-extrabold text-[#14255c]">
-            Carimbou<span className="text-[#ff5c26">.</span>
+            <BrandMark />
           </Link>
           <div className="flex items-center gap-3">
             <span className="hidden text-right text-sm font-semibold text-slate-600 sm:inline">
@@ -98,7 +99,7 @@ export function PanelFrame({
           aria-labelledby="plan-lock-title"
         >
           <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-8">
-            <p className="text-sm font-bold uppercase tracking-wide text-[#ff5c26]">Carimbou</p>
+            <p className="text-sm font-bold uppercase tracking-wide text-[#ff5c26]">Fidely</p>
             <h2 id="plan-lock-title" className="mt-2 text-2xl font-extrabold text-[#14255c]">
               {accessStatus === "trial"
                 ? "Seu teste grátis terminou"

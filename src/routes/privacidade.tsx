@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { BrandMark } from "@/components/brand-mark";
 
 export const Route = createFileRoute("/privacidade")({ component: PrivacyPage });
 
@@ -6,7 +7,7 @@ function PrivacyPage() {
   return (
     <main className="mx-auto max-w-3xl px-5 py-10 text-[#111a38]">
       <Link to="/" className="font-extrabold text-[#14255c]">
-        Carimbou.
+        <BrandMark />
       </Link>
       <h1 className="mt-7 text-3xl font-extrabold text-[#14255c]">Privacidade</h1>
       <p className="mt-3 text-sm text-slate-500">

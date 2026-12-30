@@ -475,7 +475,7 @@ export const createMerchantCheckout = createServerFn({ method: "POST" })
                   "Content-Type": "application/json",
                 },
                 body: JSON.stringify({
-                  reason: `Carimbou · plano ${selectedPlan.name}`,
+                  reason: `Fidely · plano ${selectedPlan.name}`,
                   auto_recurring: {
                     frequency: existing.auto_recurring?.frequency ?? 1,
                     frequency_type: existing.auto_recurring?.frequency_type ?? "months",
@@ -513,7 +513,7 @@ export const createMerchantCheckout = createServerFn({ method: "POST" })
                     "Content-Type": "application/json",
                   },
                   body: JSON.stringify({
-                    reason: `Carimbou · plano ${selectedPlan.name}`,
+                    reason: `Fidely · plano ${selectedPlan.name}`,
                     auto_recurring: {
                       frequency: existing.auto_recurring?.frequency ?? 1,
                       frequency_type: existing.auto_recurring?.frequency_type ?? "months",
@@ -563,7 +563,7 @@ export const createMerchantCheckout = createServerFn({ method: "POST" })
           "X-Idempotency-Key": idempotency,
         },
         body: JSON.stringify({
-          reason: `Carimbou · plano ${selectedPlan.name}`,
+          reason: `Fidely · plano ${selectedPlan.name}`,
           external_reference: externalReference,
           payer_email: context.identity.email,
           back_url: `${origin}/planos?pagamento=retorno`,
@@ -630,7 +630,7 @@ export const createMerchantCheckout = createServerFn({ method: "POST" })
       },
       body: JSON.stringify({
         transaction_amount: amount,
-        description: `Carimbou · plano ${selectedPlan.name}`,
+        description: `Fidely · plano ${selectedPlan.name}`,
         payment_method_id: "pix",
         external_reference: externalReference,
         notification_url: notificationUrl,

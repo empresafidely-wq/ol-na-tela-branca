@@ -81,11 +81,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Carimbou — fidelidade simples para sua loja" },
+      { title: "Fidely — fidelidade simples para sua loja" },
       { name: "description", content: "Cartão fidelidade digital para pequenos negócios." },
       { name: "theme-color", content: "#14255c" },
       { name: "referrer", content: "no-referrer" },
-      { property: "og:title", content: "Carimbou — fidelidade simples para sua loja" },
+      { property: "og:title", content: "Fidely — fidelidade simples para sua loja" },
       { property: "og:description", content: "Cartão fidelidade digital para pequenos negócios." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

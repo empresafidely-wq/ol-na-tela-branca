@@ -1,10 +1,11 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Scissors } from "lucide-react";
+import { BrandMark } from "@/components/brand-mark";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Carimbou — fidelidade simples para sua loja" },
+      { title: "Fidely — fidelidade simples para sua loja" },
       { name: "description", content: "Crie um cartão fidelidade digital para seus clientes." },
     ],
   }),
@@ -16,7 +17,7 @@ function HomePage() {
     <main className="min-h-screen bg-[#f7f8fc] text-[#111a38]">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <a href="/" className="text-2xl font-extrabold tracking-tight text-[#14255c]">
-          Carimbou<span className="text-[#ff5c26]">.</span>
+          <BrandMark />
         </a>
         <Link
           to="/entrar"
@@ -155,7 +156,9 @@ function HomePage() {
       </section>
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-slate-600">
-          <span>Carimbou · cartões fidelidade para pequenos negócios</span>
+          <span>
+            <BrandMark /> · cartões fidelidade para pequenos negócios
+          </span>
           <div className="flex gap-4">
             <Link to="/privacidade" className="underline">
               Privacidade

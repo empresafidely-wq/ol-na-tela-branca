@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Gift, Star } from "lucide-react";
+import { BrandMark } from "@/components/brand-mark";
 import { useServerFn } from "@tanstack/react-start";
 import {
   createCustomerPersonalLink,
@@ -129,7 +130,7 @@ function CustomerCardPage() {
         setNotice("Este aparelho perdeu o acesso. Peça à loja para liberar o cartão novamente.");
       } else {
         const url = `${window.location.origin}/acesso/${result.token}`;
-        const message = `Guarde o link do seu cartão Carimbou: ${url}`;
+        const message = `Guarde o link do seu cartão Fidely: ${url}`;
         window.location.assign(
           `https://wa.me/${result.phone.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`,
         );
@@ -145,7 +146,7 @@ function CustomerCardPage() {
     <main className="grid min-h-screen place-items-center bg-[#f7f8fc] px-4 py-8 text-[#111a38]">
       <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <Link to="/" className="text-xl font-extrabold text-[#14255c]">
-          Carimbou<span className="text-[#ff5c26">.</span>
+          <BrandMark />
         </Link>
         {!configured ? (
           <p role="status" className="mt-6 rounded-2xl bg-amber-50 p-4 text-amber-950">

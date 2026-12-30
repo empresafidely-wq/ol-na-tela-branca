@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { appSupabase } from "@/lib/supabase-app";
+import { BrandMark } from "@/components/brand-mark";
 
 export const Route = createFileRoute("/q/$codigo")({ component: StaffCardLookupPage });
 
@@ -67,7 +68,7 @@ function StaffCardLookupPage() {
     <main className="grid min-h-screen place-items-center bg-[#f7f8fc] px-4 text-[#111a38]">
       <section className="w-full max-w-md rounded-3xl bg-white p-7 shadow-sm">
         <Link to="/" className="font-extrabold text-[#14255c]">
-          Carimbou.
+          <BrandMark />
         </Link>
         {customer ? (
           <>

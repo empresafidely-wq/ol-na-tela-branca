@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Eye, EyeOff } from "lucide-react";
+import { BrandMark } from "@/components/brand-mark";
 import { appSupabase } from "@/lib/supabase-app";
 import {
   loadAdminDashboard,
@@ -217,7 +218,7 @@ function AdminPage() {
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <a href="/" className="text-xl font-extrabold text-[#14255c]">
-              Carimbou<span className="text-[#ff5c26]">.</span>
+              <BrandMark />
             </a>
             <p className="mt-1 text-sm text-slate-600">Administração da plataforma</p>
           </div>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { BrandMark } from "@/components/brand-mark";
 import { useServerFn } from "@tanstack/react-start";
 import {
   getCustomerCard,
@@ -160,7 +161,7 @@ function CustomerEntryPage() {
     <main className="grid min-h-screen place-items-center bg-[#f7f8fc] px-4 py-8 text-[#111a38]">
       <section className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <Link to="/" className="text-xl font-extrabold text-[#14255c]">
-          Carimbou<span className="text-[#ff5c26]">.</span>
+          <BrandMark />
         </Link>
         {customerCard ? (
           <p role="status" className="mt-6 rounded-2xl bg-[#eef1fb] p-4 text-[#14255c]">
