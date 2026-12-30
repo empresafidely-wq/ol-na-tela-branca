@@ -35,6 +35,7 @@ function PlansPage() {
   const [selectedPlan, setSelectedPlan] = useState<PaidPlanKey>("base");
   const [pix, setPix] = useState<PixDetails | null>(null);
   const [pixModalOpen, setPixModalOpen] = useState(false);
+  const [checkoutErrorMethod, setCheckoutErrorMethod] = useState<"pix" | "card" | null>(null);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
@@ -134,6 +135,7 @@ function PlansPage() {
       setPix(null);
       setPixModalOpen(true);
     }
+    setCheckoutErrorMethod(null);
     setBusy(method);
     setNotice("");
     try {
@@ -141,6 +143,7 @@ function PlansPage() {
       const token = sessionData.session?.access_token;
       if (!token) {
         setNotice("Sua sessão expirou. Entre novamente para continuar.");
+        setCheckoutErrorMethod(method);
         return;
       }
       const result = await createMerchantCheckout({
@@ -148,6 +151,8 @@ function PlansPage() {
       });
       if (!result.success) {
         setNotice(result.message);
+        setCheckoutErrorMethod(method);
+        if (method === "card") setPix(null);
         return;
       }
       if (result.method === "card") {
@@ -179,7 +184,13 @@ function PlansPage() {
       });
       setNotice("Pix gerado. O plano será liberado quando o Mercado Pago confirmar o pagamento.");
     } catch {
-      setNotice("Não foi possível gerar o Pix agora. Confira sua conexão e tente novamente.");
+      setNotice(
+        method === "pix"
+          ? "Não foi possível gerar o Pix agora. Confira sua conexão e tente novamente."
+          : "Não foi possível abrir o pagamento com cartão agora. Confira sua conexão e tente novamente.",
+      );
+      setCheckoutErrorMethod(method);
+      if (method === "card") setPix(null);
     } finally {
       setBusy("");
     }
@@ -380,9 +391,34 @@ function PlansPage() {
                     ×
                   </button>
                   <h2 id="pix-modal-title" className="pr-10 text-xl font-extrabold text-[#14255c]">
-                    {pix ? "Pague pelo QR Code Pix" : "Preparando seu Pix"}
+                    {busy === "card"
+                      ? "Mudando para pagamento com cartão"
+                      : pix
+                        ? "Pague pelo QR Code Pix"
+                        : "Preparando seu Pix"}
                   </h2>
-                  {pix ? (
+                  {busy === "pix" || busy === "card" ? (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="grid justify-items-center py-10 text-center"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="size-12 animate-spin rounded-full border-4 border-[#dce3f4] border-t-[#ff5c26]"
+                      />
+                      <p className="mt-5 font-bold text-[#14255c]">
+                        {busy === "pix"
+                          ? "Gerando sua cobrança Pix…"
+                          : "Preparando pagamento com cartão…"}
+                      </p>
+                      <p className="mt-2 max-w-sm text-sm text-slate-600">
+                        {busy === "pix"
+                          ? "Aguarde um instante. O QR Code aparecerá aqui assim que o Mercado Pago confirmar a cobrança."
+                          : "Estamos cancelando o Pix pendente com segurança e abrindo o checkout do cartão."}
+                      </p>
+                    </div>
+                  ) : pix ? (
                     <div className="mt-5 grid gap-5 sm:grid-cols-[auto_1fr] sm:items-center">
                       <div className="mx-auto rounded-2xl border border-slate-200 p-3">
                         <QRCodeSVG value={pix.qrCode} size={208} level="M" />
@@ -418,23 +454,14 @@ function PlansPage() {
                             Abrir página do pagamento
                           </a>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => void startCheckout("card")}
+                          className="mt-5 min-h-11 w-full rounded-xl border border-[#ff5c26] px-4 text-sm font-bold text-[#a8320b] hover:bg-orange-50"
+                        >
+                          Desistir do Pix e pagar com cartão
+                        </button>
                       </div>
-                    </div>
-                  ) : busy === "pix" ? (
-                    <div
-                      role="status"
-                      aria-live="polite"
-                      className="grid justify-items-center py-10 text-center"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="size-12 animate-spin rounded-full border-4 border-[#dce3f4] border-t-[#ff5c26]"
-                      />
-                      <p className="mt-5 font-bold text-[#14255c]">Gerando sua cobrança Pix…</p>
-                      <p className="mt-2 max-w-sm text-sm text-slate-600">
-                        Aguarde um instante. O QR Code aparecerá aqui assim que o Mercado Pago
-                        confirmar a cobrança.
-                      </p>
                     </div>
                   ) : (
                     <div className="py-5">
@@ -443,10 +470,12 @@ function PlansPage() {
                       </p>
                       <button
                         type="button"
-                        onClick={() => void startCheckout("pix")}
+                        onClick={() => void startCheckout(checkoutErrorMethod ?? "pix")}
                         className="mt-4 min-h-11 rounded-xl bg-[#14255c] px-5 font-bold text-white"
                       >
-                        Tentar novamente
+                        {checkoutErrorMethod === "card"
+                          ? "Tentar cartão novamente"
+                          : "Tentar gerar Pix novamente"}
                       </button>
                     </div>
                   )}

@@ -356,7 +356,47 @@ export const createMerchantCheckout = createServerFn({ method: "POST" })
       .select("plan_key,status,trial_ends_at,mercadopago_preapproval_id,payment_method")
       .eq("store_id", data.storeId)
       .maybeSingle();
+    const { data: pendingPix } = await context.admin
+      .from("platform_payments")
+      .select("provider_payment_id,plan_key,pix_qr_code,pix_qr_code_base64,expires_at")
+      .eq("store_id", data.storeId)
+      .eq("payment_method", "pix")
+      .eq("status", "pending")
+      .gt("expires_at", new Date().toISOString())
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
     if (data.method === "card") {
+      if (pendingPix?.provider_payment_id) {
+        const cancelPixResponse = await fetch(
+          `https://api.mercadopago.com/v1/payments/${encodeURIComponent(pendingPix.provider_payment_id)}`,
+          {
+            method: "PUT",
+            headers: {
+              Authorization: `Bearer ${mpToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ status: "cancelled" }),
+          },
+        );
+        if (!cancelPixResponse.ok)
+          return {
+            success: false as const,
+            message:
+              "Não consegui cancelar o Pix pendente. Pague esse código ou tente trocar para cartão novamente em instantes.",
+          };
+        const { error: cancelPixSaveError } = await context.admin
+          .from("platform_payments")
+          .update({ status: "cancelled", updated_at: new Date().toISOString() })
+          .eq("provider_payment_id", pendingPix.provider_payment_id)
+          .eq("status", "pending");
+        if (cancelPixSaveError)
+          return {
+            success: false as const,
+            message:
+              "O Pix foi cancelado, mas não consegui atualizar o painel. Recarregue a página antes de tentar o cartão.",
+          };
+      }
       if (currentSubscription?.mercadopago_preapproval_id) {
         const existingResponse = await fetch(
           `https://api.mercadopago.com/preapproval/${encodeURIComponent(currentSubscription.mercadopago_preapproval_id)}`,
@@ -517,16 +557,6 @@ export const createMerchantCheckout = createServerFn({ method: "POST" })
           "A assinatura no cartão está ativa. Para trocar para Pix, cancele a renovação no Mercado Pago primeiro.",
       };
 
-    const { data: pendingPix } = await context.admin
-      .from("platform_payments")
-      .select("plan_key,pix_qr_code,pix_qr_code_base64,expires_at")
-      .eq("store_id", data.storeId)
-      .eq("payment_method", "pix")
-      .eq("status", "pending")
-      .gt("expires_at", new Date().toISOString())
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
     if (pendingPix && pendingPix.plan_key !== data.planKey)
       return {
         success: false as const,
