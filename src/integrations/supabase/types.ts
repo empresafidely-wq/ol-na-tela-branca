@@ -335,10 +335,10 @@ export type Database = {
           created_at: string
           customer_id: string
           id: string
+          sent_at: string | null
           store_id: string
           template_key: string
           whatsapp_opened_at: string
-          sent_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -346,20 +346,20 @@ export type Database = {
           created_at?: string
           customer_id: string
           id?: string
+          sent_at?: string | null
           store_id: string
           template_key: string
           whatsapp_opened_at?: string
-          sent_at?: string | null
         }
         Update: {
           actor_user_id?: string
           created_at?: string
           customer_id?: string
           id?: string
+          sent_at?: string | null
           store_id?: string
           template_key?: string
           whatsapp_opened_at?: string
-          sent_at?: string | null
         }
         Relationships: [
           {
@@ -987,13 +987,13 @@ export type Database = {
         Args: { p_customer_id: string }
         Returns: undefined
       }
-      owner_delete_customers: {
-        Args: { p_customer_ids: string[] }
-        Returns: number
-      }
       owner_change_customer_phone: {
         Args: { p_customer_id: string; p_phone_e164: string }
         Returns: undefined
+      }
+      owner_delete_customers: {
+        Args: { p_customer_ids: string[] }
+        Returns: number
       }
       public_store_card: {
         Args: { p_slug: string }
@@ -1015,6 +1015,10 @@ export type Database = {
       reverse_stamp: {
         Args: { p_event_id: string; p_reason: string }
         Returns: string
+      }
+      staff_confirm_message_sent: {
+        Args: { p_customer_id: string; p_template_key: string }
+        Returns: undefined
       }
       staff_create_customer: {
         Args: {
@@ -1039,10 +1043,6 @@ export type Database = {
         Returns: boolean
       }
       staff_record_message_open: {
-        Args: { p_customer_id: string; p_template_key: string }
-        Returns: undefined
-      }
-      staff_confirm_message_sent: {
         Args: { p_customer_id: string; p_template_key: string }
         Returns: undefined
       }
