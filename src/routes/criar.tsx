@@ -14,7 +14,7 @@ import { appSupabase, errorMessage } from "@/lib/supabase-app";
 
 export const Route = createFileRoute("/criar")({ component: CreateStorePage });
 
-const draftKey = "carimbou.store-draft.v1";
+const draftKey = "carimbou.store-draft.v2";
 type Draft = {
   name: string;
   business: string;
