@@ -20,6 +20,7 @@ import { Route as MensagensRouteImport } from './routes/mensagens'
 import { Route as PainelRouteImport } from './routes/painel'
 import { Route as PlanosRouteImport } from './routes/planos'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+import { Route as SuporteRouteImport } from './routes/suporte'
 import { Route as TermosRouteImport } from './routes/termos'
 import { Route as AcessoTokenRouteImport } from './routes/acesso.$token'
 import { Route as CSlugRouteImport } from './routes/c.$slug'
@@ -82,6 +83,11 @@ const PrivacidadeRoute = PrivacidadeRouteImport.update({
   path: '/privacidade',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SuporteRoute = SuporteRouteImport.update({
+  id: '/suporte',
+  path: '/suporte',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TermosRoute = TermosRouteImport.update({
   id: '/termos',
   path: '/termos',
@@ -125,6 +131,7 @@ export interface FileRoutesByFullPath {
   '/painel': typeof PainelRoute
   '/planos': typeof PlanosRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/suporte': typeof SuporteRoute
   '/termos': typeof TermosRoute
   '/acesso/$token': typeof AcessoTokenRoute
   '/c/$slug': typeof CSlugRoute
@@ -144,6 +151,7 @@ export interface FileRoutesByTo {
   '/painel': typeof PainelRoute
   '/planos': typeof PlanosRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/suporte': typeof SuporteRoute
   '/termos': typeof TermosRoute
   '/acesso/$token': typeof AcessoTokenRoute
   '/c/$slug': typeof CSlugRoute
@@ -164,6 +172,7 @@ export interface FileRoutesById {
   '/painel': typeof PainelRoute
   '/planos': typeof PlanosRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/suporte': typeof SuporteRoute
   '/termos': typeof TermosRoute
   '/acesso/$token': typeof AcessoTokenRoute
   '/c/$slug': typeof CSlugRoute
@@ -185,6 +194,7 @@ export interface FileRouteTypes {
     | '/painel'
     | '/planos'
     | '/privacidade'
+    | '/suporte'
     | '/termos'
     | '/acesso/$token'
     | '/c/$slug'
@@ -204,6 +214,7 @@ export interface FileRouteTypes {
     | '/painel'
     | '/planos'
     | '/privacidade'
+    | '/suporte'
     | '/termos'
     | '/acesso/$token'
     | '/c/$slug'
@@ -223,6 +234,7 @@ export interface FileRouteTypes {
     | '/painel'
     | '/planos'
     | '/privacidade'
+    | '/suporte'
     | '/termos'
     | '/acesso/$token'
     | '/c/$slug'
@@ -243,6 +255,7 @@ export interface RootRouteChildren {
   PainelRoute: typeof PainelRoute
   PlanosRoute: typeof PlanosRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
+  SuporteRoute: typeof SuporteRoute
   TermosRoute: typeof TermosRoute
   AcessoTokenRoute: typeof AcessoTokenRoute
   CSlugRoute: typeof CSlugRoute
@@ -330,6 +343,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacidadeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/suporte': {
+      id: '/suporte'
+      path: '/suporte'
+      fullPath: '/suporte'
+      preLoaderRoute: typeof SuporteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/termos': {
       id: '/termos'
       path: '/termos'
@@ -387,6 +407,7 @@ const rootRouteChildren: RootRouteChildren = {
   PainelRoute: PainelRoute,
   PlanosRoute: PlanosRoute,
   PrivacidadeRoute: PrivacidadeRoute,
+  SuporteRoute: SuporteRoute,
   TermosRoute: TermosRoute,
   AcessoTokenRoute: AcessoTokenRoute,
   CSlugRoute: CSlugRoute,

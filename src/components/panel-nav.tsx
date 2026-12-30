@@ -9,6 +9,7 @@ const items = [
   ["/equipe", "Equipe"],
   ["/configuracoes", "Configurações"],
   ["/planos", "Planos"],
+  ["/suporte", "Suporte 24h"],
 ] as const;
 
 export function PanelNav({ blocked = false }: { blocked?: boolean }) {
