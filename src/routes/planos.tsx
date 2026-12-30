@@ -131,6 +131,20 @@ function PlansPage() {
 
   async function startCheckout(method: "pix" | "card") {
     if (!store) return;
+    let checkoutTab: Window | null = null;
+    if (method === "card") {
+      checkoutTab = window.open("about:blank", "_blank");
+      if (!checkoutTab) {
+        setNotice(
+          "O navegador bloqueou a nova aba. Permita pop-ups para o Fidely e tente novamente.",
+        );
+        setCheckoutErrorMethod("card");
+        return;
+      }
+      checkoutTab.document.title = "Abrindo pagamento · Fidely";
+      checkoutTab.document.body.innerHTML =
+        "<main style='font:16px system-ui,sans-serif;padding:40px;color:#14255c;text-align:center'>Preparando o pagamento seguro…</main>";
+    }
     if (method === "pix") {
       setPix(null);
       setPixModalOpen(true);
@@ -142,6 +156,7 @@ function PlansPage() {
       const { data: sessionData } = await appSupabase.auth.getSession();
       const token = sessionData.session?.access_token;
       if (!token) {
+        checkoutTab?.close();
         setNotice("Sua sessão expirou. Entre novamente para continuar.");
         setCheckoutErrorMethod(method);
         return;
@@ -150,16 +165,18 @@ function PlansPage() {
         data: { accessToken: token, storeId: store.id, method, planKey: selectedPlan },
       });
       if (!result.success) {
+        checkoutTab?.close();
         setNotice(result.message);
         setCheckoutErrorMethod(method);
         if (method === "card") setPix(null);
         return;
       }
       if (result.method === "card") {
-        window.location.assign(result.checkoutUrl);
+        if (checkoutTab && !checkoutTab.closed) checkoutTab.location.assign(result.checkoutUrl);
         return;
       }
       if (result.method === "updated" || result.method === "already-active") {
+        checkoutTab?.close();
         setPixModalOpen(false);
         setNotice(
           result.method === "updated"
@@ -184,6 +201,7 @@ function PlansPage() {
       });
       setNotice("Pix gerado. O plano será liberado quando o Mercado Pago confirmar o pagamento.");
     } catch {
+      checkoutTab?.close();
       setNotice(
         method === "pix"
           ? "Não foi possível gerar o Pix agora. Confira sua conexão e tente novamente."
