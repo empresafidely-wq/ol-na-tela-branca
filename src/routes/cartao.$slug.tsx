@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Gift, Star } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   createCustomerPersonalLink,
@@ -210,9 +211,13 @@ function CustomerCardPage() {
                 {Array.from({ length: value.stamps_required }, (_, index) => (
                   <span
                     key={index}
-                    className={`grid aspect-square place-items-center rounded-xl border border-white/25 text-xl font-bold ${index < value.stamp_balance ? "bg-[#ff5c26]" : "bg-white/10"}`}
+                    className={`grid aspect-square place-items-center rounded-xl border border-white/20 ${index < value.stamp_balance ? "bg-[#ffd44f] text-[#fff6d0] shadow-[0_5px_14px_-5px_rgba(255,212,79,0.9)]" : "bg-white/10 text-white/35"}`}
                   >
-                    {index < value.stamp_balance ? "✓" : index + 1}
+                    {index === value.stamps_required - 1 ? (
+                      <Gift aria-hidden="true" className="size-5" />
+                    ) : (
+                      <Star aria-hidden="true" className="size-5 fill-current" />
+                    )}
                   </span>
                 ))}
               </div>

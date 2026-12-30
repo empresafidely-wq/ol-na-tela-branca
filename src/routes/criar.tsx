@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Gift, Heart, Sparkles, Store } from "lucide-react";
+import { ArrowLeft, ArrowRight, Gift, Heart, QrCode, Sparkles, Star, Store } from "lucide-react";
 import { appSupabase, errorMessage } from "@/lib/supabase-app";
 
 export const Route = createFileRoute("/criar")({ component: CreateStorePage });
@@ -17,9 +17,9 @@ type Draft = {
 const emptyDraft: Draft = {
   name: "",
   business: "barbearia",
-  color: "#14255c",
+  color: "#117650",
   reward: "",
-  required: "8",
+  required: "10",
   step: 0,
 };
 
@@ -134,56 +134,61 @@ function CreateStorePage() {
   }
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#fbf8f6] px-4 py-5 text-[#202443] sm:px-6 sm:py-8">
+    <main className="relative min-h-screen overflow-hidden bg-gradient-to-br from-[#18a567] via-[#07834f] to-[#77b84f] px-4 py-5 text-white sm:px-6 sm:py-8">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -left-24 top-36 size-72 rounded-full bg-[#f4e4e2] opacity-70 blur-3xl"
+        className="pointer-events-none absolute -left-24 top-36 size-72 rounded-full bg-[#a8e9a0] opacity-30 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-24 bottom-8 size-80 rounded-full bg-[#e9e8f4] opacity-70 blur-3xl"
+        className="pointer-events-none absolute -right-24 bottom-8 size-80 rounded-full bg-[#0c563e] opacity-35 blur-3xl"
       />
       <div className="relative mx-auto max-w-5xl">
         <header className="flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
-            <span className="grid size-9 place-items-center rounded-2xl bg-[#f8e5df] text-[#df654b]">
+          <Link
+            to="/"
+            className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight text-white"
+          >
+            <span className="grid size-9 place-items-center rounded-2xl border border-white/20 bg-white/10 text-[#ffe078]">
               <Heart aria-hidden="true" className="size-4 fill-current" />
             </span>
             <span>
-              Carimbou<span className="text-[#e56b52]">.</span>
+              Carimbou<span className="text-[#ffe078]">.</span>
             </span>
           </Link>
-          <span className="hidden items-center gap-2 rounded-full border border-white/80 bg-white/70 px-3.5 py-2 text-xs font-medium text-[#77778d] shadow-sm sm:inline-flex">
-            <Sparkles aria-hidden="true" className="size-3.5 text-[#df8e70]" />
+          <span className="hidden items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-medium text-white/90 shadow-sm sm:inline-flex">
+            <Sparkles aria-hidden="true" className="size-3.5 text-[#ffe078]" />
             Um carinho a cada visita
           </span>
         </header>
 
-        <div className="mt-7 grid gap-5 lg:mt-12 lg:grid-cols-[0.92fr_1.08fr] lg:items-stretch lg:gap-8">
-          <section className="rounded-[2rem] border border-white/80 bg-white/60 p-4 shadow-[0_18px_60px_-42px_rgba(44,37,67,0.25)] sm:p-6 lg:flex lg:flex-col lg:justify-between lg:p-8">
+        <section
+          aria-label="Criação em três passos"
+          className="relative mt-6 flex items-center justify-center gap-2.5 text-center sm:mt-8"
+        >
+          <span className="grid size-8 place-items-center rounded-xl border border-white/20 bg-white/15 text-[#ffe078] shadow-sm">
+            <Store aria-hidden="true" className="size-4" />
+          </span>
+          <p className="text-base font-extrabold leading-tight sm:text-lg">
+            Só <span className="text-[#ffe078]">3 passos</span> para fidelizar os seus clientes
+          </p>
+        </section>
+
+        <div className="mx-auto mt-5 grid max-w-xl gap-4 sm:mt-7 sm:gap-5">
+          <section aria-label="Exemplo do cartão fidelidade">
             <div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="rounded-full bg-[#f7ece8] px-3 py-1.5 text-xs font-semibold text-[#a45e50]">
-                  Uma ideia simples, muito especial
-                </span>
-                <span className="text-xs font-medium text-[#8b8998]">Prévia do cartão</span>
-              </div>
               <div
-                className="relative mt-4 overflow-hidden rounded-[1.6rem] p-5 text-white shadow-[0_20px_40px_-24px_rgba(25,29,65,0.55)] transition-colors sm:p-6"
-                style={{ backgroundColor: color }}
+                className="relative overflow-hidden rounded-[1.8rem] border border-white/25 p-4 text-white shadow-[0_22px_44px_-24px_rgba(0,54,36,0.75)] transition-colors sm:p-5"
+                style={{
+                  background: `linear-gradient(135deg, ${color} 0%, #17633f 62%, #064b32 100%)`,
+                }}
               >
                 <div className="absolute -right-8 -top-10 size-36 rounded-full border border-white/10 bg-white/5" />
                 <div className="absolute -bottom-16 right-16 size-40 rounded-full border border-white/10" />
                 <div className="relative flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-white/20 bg-gradient-to-br from-white/25 to-white/5 text-[#ffe5b7] shadow-inner">
-                      {name ? (
-                        <span className="text-lg font-extrabold">
-                          {name.trim().slice(0, 1).toUpperCase()}
-                        </span>
-                      ) : (
-                        <Store aria-hidden="true" className="size-5" />
-                      )}
+                    <span className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-white/70 bg-[#fff8df] text-[#f4b900] shadow-md">
+                      <Star aria-hidden="true" className="size-6 fill-current" />
                     </span>
                     <div className="min-w-0">
                       <p className="truncate font-bold">{name || "Ateliê Aurora"}</p>
@@ -191,22 +196,26 @@ function CreateStorePage() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-lg font-bold leading-none">0/{required}</p>
+                    <p className="text-2xl font-extrabold leading-none">2/{required}</p>
                     <p className="mt-1 text-[11px] text-white/70">carimbos</p>
                   </div>
                 </div>
-                <div className="relative mt-5 grid grid-cols-5 gap-2 rounded-2xl bg-black/10 p-3 sm:gap-2.5 sm:p-4">
+                <div className="relative mt-4 grid grid-cols-5 gap-2 rounded-xl bg-black/15 px-3 py-3 sm:gap-2.5 sm:px-4">
                   {Array.from({ length: Number(required) }, (_, index) => (
                     <span
                       key={index}
                       aria-hidden="true"
-                      className="grid aspect-square max-h-10 place-items-center rounded-full border border-white/25 bg-white/[0.07] text-[10px] text-white/45"
+                      className={`grid aspect-square max-h-10 place-items-center rounded-full ${index < 2 ? "text-[#ffd44f] drop-shadow-[0_3px_5px_rgba(255,212,79,0.45)]" : "text-white/25"}`}
                     >
-                      {index + 1}
+                      {index === Number(required) - 1 ? (
+                        <Gift className="size-4" />
+                      ) : (
+                        <Star className="size-4 fill-current" />
+                      )}
                     </span>
                   ))}
                 </div>
-                <div className="relative mt-4 flex items-end justify-between gap-3 border-t border-white/15 pt-4">
+                <div className="relative mt-3 flex items-end justify-between gap-3 border-t border-white/15 pt-3">
                   <div className="min-w-0">
                     <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/60">
                       Um presente para você
@@ -215,23 +224,23 @@ function CreateStorePage() {
                       {reward || "Seu prêmio especial"}
                     </p>
                   </div>
-                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white/15 text-[#ffe5b7]">
-                    <Heart aria-hidden="true" className="size-4" />
+                  <span className="grid size-12 shrink-0 place-items-center rounded-xl border-2 border-white/80 bg-white text-[#064b32] shadow-sm">
+                    <QrCode aria-hidden="true" className="size-8" />
                   </span>
                 </div>
               </div>
             </div>
-            <p className="mt-3 text-center text-xs text-[#898797] lg:mt-5">
-              Exemplo ilustrativo. Depois você pode usar o nome, as cores e a logo da sua loja.
+            <p className="mt-2 text-center text-xs font-medium text-white/75">
+              Prévia ilustrativa · você escolhe o nome, a cor e o presente
             </p>
           </section>
 
-          <section className="rounded-[2rem] border border-[#eee8e6] bg-white p-5 shadow-[0_22px_70px_-46px_rgba(39,36,61,0.26)] sm:p-8 lg:p-10">
+          <section className="rounded-[1.8rem] border border-white/20 bg-[#087047]/90 p-5 shadow-[0_18px_40px_-24px_rgba(0,53,34,0.7)] sm:p-6">
             <div className="flex items-center justify-between gap-4">
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#a0746e]">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-white/75">
                 Vamos criar sua fidelidade
               </p>
-              <span className="rounded-full bg-[#f8f2f0] px-3 py-1.5 text-xs font-semibold text-[#786d78]">
+              <span className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold text-white">
                 {step + 1} de 3
               </span>
             </div>
@@ -239,7 +248,7 @@ function CreateStorePage() {
               {[0, 1, 2].map((item) => (
                 <span
                   key={item}
-                  className={`h-1.5 rounded-full transition-colors ${item <= step ? "bg-[#d87965]" : "bg-[#eee9e8]"}`}
+                  className={`h-1.5 rounded-full transition-colors ${item <= step ? "bg-[#ffe078]" : "bg-white/20"}`}
                 />
               ))}
             </div>
@@ -255,23 +264,23 @@ function CreateStorePage() {
               }
               className="mt-7"
             >
-              <h1 className="text-[1.7rem] font-bold leading-tight tracking-tight text-[#252744] sm:text-3xl">
+              <h1 className="text-[1.7rem] font-extrabold leading-tight tracking-tight text-white sm:text-3xl">
                 {step === 0
-                  ? "Como se chama o seu negócio?"
+                  ? "Cartão fidelidade digital da sua empresa"
                   : step === 1
-                    ? "Vamos escolher um mimo"
+                    ? "Escolha o prêmio do cartão"
                     : "Seu cartão está quase pronto"}
               </h1>
-              <p className="mt-2 text-sm leading-6 text-[#777789] sm:text-base">
+              <p className="mt-2 text-sm leading-6 text-white/80 sm:text-base">
                 {step === 0
-                  ? "Esse nome vai receber seus clientes no cartão digital."
+                  ? "Como se chama o seu negócio?"
                   : step === 1
                     ? "Personalize a recompensa e os carimbos no seu ritmo."
                     : "Crie seu acesso para guardar tudo e abrir o painel."}
               </p>
 
               {step === 0 && (
-                <label className="mt-7 block text-sm font-semibold text-[#37364f]">
+                <label className="mt-5 block text-sm font-semibold text-white">
                   Nome do negócio
                   <input
                     autoFocus
@@ -281,7 +290,7 @@ function CreateStorePage() {
                     value={name}
                     onChange={(event) => setName(event.target.value)}
                     placeholder="Ex.: Ateliê da Vila"
-                    className="mt-2 min-h-14 w-full rounded-2xl border border-[#e8e2e0] bg-[#fffdfc] px-4 text-base font-medium outline-none transition placeholder:font-normal placeholder:text-[#b3afb5] focus:border-[#d87965] focus:ring-4 focus:ring-[#d87965]/10"
+                    className="mt-2 min-h-14 w-full rounded-2xl border-2 border-[#ffe078] bg-[#064b32] px-4 text-base font-medium text-white outline-none transition placeholder:font-normal placeholder:text-white/45 focus:ring-4 focus:ring-[#ffe078]/20"
                   />
                   <span className="mt-2 block text-xs font-normal text-[#9693a0]">
                     Você pode mudar esse nome depois.
@@ -291,12 +300,12 @@ function CreateStorePage() {
 
               {step === 1 && (
                 <div className="mt-6 space-y-5">
-                  <label className="block text-sm font-semibold text-[#37364f]">
+                  <label className="block text-sm font-semibold text-white">
                     Tipo de negócio
                     <select
                       value={business}
                       onChange={(event) => setBusiness(event.target.value)}
-                      className="mt-2 min-h-13 w-full rounded-2xl border border-[#e8e2e0] bg-[#fffdfc] px-4 text-base outline-none transition focus:border-[#d87965] focus:ring-4 focus:ring-[#d87965]/10"
+                      className="mt-2 min-h-13 w-full rounded-2xl border border-white/25 bg-[#064b32] px-4 text-base text-white outline-none transition focus:border-[#ffe078] focus:ring-4 focus:ring-[#ffe078]/15"
                     >
                       <option value="barbearia">Barbearia</option>
                       <option value="cabeleireiro">Salão de beleza</option>
@@ -304,7 +313,7 @@ function CreateStorePage() {
                       <option value="outro">Outro</option>
                     </select>
                   </label>
-                  <label className="block text-sm font-semibold text-[#37364f]">
+                  <label className="block text-sm font-semibold text-white">
                     Prêmio para quem completar
                     <input
                       required
@@ -313,7 +322,7 @@ function CreateStorePage() {
                       value={reward}
                       onChange={(event) => setReward(event.target.value)}
                       placeholder="Ex.: Um café por conta da casa"
-                      className="mt-2 min-h-13 w-full rounded-2xl border border-[#e8e2e0] bg-[#fffdfc] px-4 text-base font-normal outline-none transition placeholder:text-[#b3afb5] focus:border-[#d87965] focus:ring-4 focus:ring-[#d87965]/10"
+                      className="mt-2 min-h-13 w-full rounded-2xl border border-white/25 bg-[#064b32] px-4 text-base font-normal text-white outline-none transition placeholder:text-white/45 focus:border-[#ffe078] focus:ring-4 focus:ring-[#ffe078]/15"
                     />
                   </label>
                   <fieldset>
@@ -324,7 +333,7 @@ function CreateStorePage() {
                       {[5, 8, 10].map((count) => (
                         <label
                           key={count}
-                          className={`grid min-h-12 cursor-pointer place-items-center rounded-2xl border text-sm font-bold transition ${required === String(count) ? "border-[#d87965] bg-[#fcf0ec] text-[#a85240] shadow-sm" : "border-[#e8e2e0] text-[#777789] hover:bg-[#fffaf8]"}`}
+                          className={`grid min-h-12 cursor-pointer place-items-center rounded-2xl border text-sm font-bold transition ${required === String(count) ? "border-[#ffe078] bg-[#ffe078] text-[#0d684b] shadow-sm" : "border-white/25 text-white hover:bg-white/10"}`}
                         >
                           <input
                             type="radio"
@@ -339,9 +348,9 @@ function CreateStorePage() {
                       ))}
                     </div>
                   </fieldset>
-                  <label className="flex items-center justify-between rounded-2xl border border-[#eee8e6] bg-[#fffdfc] px-4 py-3 text-sm font-semibold text-[#37364f]">
+                  <label className="flex items-center justify-between rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm font-semibold text-white">
                     Cor do cartão
-                    <span className="flex items-center gap-2 text-xs font-medium text-[#898797]">
+                    <span className="flex items-center gap-2 text-xs font-medium text-white/75">
                       {color.toUpperCase()}
                       <input
                         aria-label="Cor do cartão"
@@ -357,15 +366,15 @@ function CreateStorePage() {
 
               {step === 2 && (
                 <div className="mt-6 space-y-4">
-                  <div className="rounded-2xl bg-[#f9f3f1] p-4">
-                    <p className="font-semibold text-[#37364f]">{name}</p>
-                    <p className="mt-1 text-sm text-[#777789]">
-                      {reward} <span className="px-1 text-[#c3a6a0]">·</span> {required} carimbos
+                  <div className="rounded-2xl border border-white/15 bg-white/10 p-4">
+                    <p className="font-semibold text-white">{name}</p>
+                    <p className="mt-1 text-sm text-white/75">
+                      {reward} <span className="px-1 text-[#ffe078]">·</span> {required} carimbos
                     </p>
                   </div>
                   {!signedIn && (
                     <>
-                      <label className="block text-sm font-semibold text-[#37364f]">
+                      <label className="block text-sm font-semibold text-white">
                         E-mail
                         <input
                           required
@@ -373,10 +382,10 @@ function CreateStorePage() {
                           autoComplete="email"
                           value={email}
                           onChange={(event) => setEmail(event.target.value)}
-                          className="mt-2 min-h-13 w-full rounded-2xl border border-[#e8e2e0] bg-[#fffdfc] px-4 text-base font-normal outline-none transition focus:border-[#d87965] focus:ring-4 focus:ring-[#d87965]/10"
+                          className="mt-2 min-h-13 w-full rounded-2xl border border-white/25 bg-[#064b32] px-4 text-base font-normal text-white outline-none transition focus:border-[#ffe078] focus:ring-4 focus:ring-[#ffe078]/15"
                         />
                       </label>
-                      <label className="block text-sm font-semibold text-[#37364f]">
+                      <label className="block text-sm font-semibold text-white">
                         Senha{" "}
                         <span className="font-normal text-[#9693a0]">(mínimo 8 caracteres)</span>
                         <input
@@ -386,37 +395,37 @@ function CreateStorePage() {
                           autoComplete="new-password"
                           value={password}
                           onChange={(event) => setPassword(event.target.value)}
-                          className="mt-2 min-h-13 w-full rounded-2xl border border-[#e8e2e0] bg-[#fffdfc] px-4 text-base font-normal outline-none transition focus:border-[#d87965] focus:ring-4 focus:ring-[#d87965]/10"
+                          className="mt-2 min-h-13 w-full rounded-2xl border border-white/25 bg-[#064b32] px-4 text-base font-normal text-white outline-none transition focus:border-[#ffe078] focus:ring-4 focus:ring-[#ffe078]/15"
                         />
                       </label>
                     </>
                   )}
                   {signedIn && !checkingAccess && (
-                    <p className="rounded-2xl bg-[#f3f0f8] p-4 text-sm text-[#4d496c]">
+                    <p className="rounded-2xl bg-white/10 p-4 text-sm text-white">
                       Seu acesso já está conectado. A loja será criada nesta conta.
                     </p>
                   )}
-                  <label className="flex items-start gap-3 rounded-2xl border border-[#eee8e6] p-4 text-sm leading-6 text-[#666577]">
+                  <label className="flex items-start gap-3 rounded-2xl border border-white/20 p-4 text-sm leading-6 text-white/85">
                     <input
                       required
                       type="checkbox"
                       checked={termsAccepted}
                       onChange={(event) => setTermsAccepted(event.target.checked)}
-                      className="mt-1 size-4 shrink-0 accent-[#d87965]"
+                      className="mt-1 size-4 shrink-0 accent-[#ffe078]"
                     />
                     <span>
                       Li e aceito os{" "}
-                      <Link to="/termos" className="font-semibold text-[#a85240] underline">
+                      <Link to="/termos" className="font-semibold text-[#ffe078] underline">
                         termos de uso
                       </Link>{" "}
                       e a{" "}
-                      <Link to="/privacidade" className="font-semibold text-[#a85240] underline">
+                      <Link to="/privacidade" className="font-semibold text-[#ffe078] underline">
                         política de privacidade
                       </Link>
                       .
                     </span>
                   </label>
-                  <p className="text-xs leading-5 text-[#898797]">
+                  <p className="text-xs leading-5 text-white/75">
                     Seu teste grátis dura 7 dias. Nenhuma cobrança é feita nesta etapa.
                   </p>
                 </div>
@@ -425,7 +434,7 @@ function CreateStorePage() {
               {message && (
                 <p
                   role="alert"
-                  className="mt-5 rounded-2xl bg-[#fff0ec] p-4 text-sm leading-6 text-[#874d41]"
+                  className="mt-5 rounded-2xl border border-red-200/60 bg-red-50 p-4 text-sm leading-6 text-red-900"
                 >
                   {message}
                 </p>
@@ -435,7 +444,7 @@ function CreateStorePage() {
                   <button
                     type="button"
                     onClick={() => setStep((current) => current - 1)}
-                    className="inline-flex min-h-13 items-center justify-center gap-2 rounded-2xl border border-[#e8e2e0] px-4 text-sm font-semibold text-[#625f72] transition hover:bg-[#fbf8f6]"
+                    className="inline-flex min-h-13 items-center justify-center gap-2 rounded-2xl border border-white/30 px-4 text-sm font-semibold text-white transition hover:bg-white/10"
                   >
                     <ArrowLeft aria-hidden="true" className="size-4" />
                     Voltar
@@ -443,7 +452,7 @@ function CreateStorePage() {
                 )}
                 <button
                   disabled={busy || (step === 2 && checkingAccess)}
-                  className="inline-flex min-h-13 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#d87965] px-5 text-sm font-bold text-white shadow-[0_8px_20px_-10px_rgba(184,91,72,0.75)] transition hover:bg-[#c96b58] disabled:cursor-wait disabled:opacity-60"
+                  className="inline-flex min-h-13 flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-b from-white to-[#edfff4] px-5 text-base font-extrabold text-[#087047] shadow-[0_8px_18px_-10px_rgba(0,32,20,0.55)] transition hover:brightness-95 disabled:cursor-wait disabled:opacity-60"
                 >
                   {busy ? "Preparando sua loja…" : step === 2 ? "Criar meu cartão" : "Continuar"}
                   {!busy && <ArrowRight aria-hidden="true" className="size-4" />}
@@ -453,9 +462,9 @@ function CreateStorePage() {
           </section>
         </div>
 
-        <p className="relative mt-5 text-center text-sm text-[#898797]">
+        <p className="relative mt-5 text-center text-sm text-white/85">
           Já tem uma loja?{" "}
-          <Link to="/entrar" className="font-semibold text-[#a85240] underline underline-offset-4">
+          <Link to="/entrar" className="font-semibold text-[#ffe078] underline underline-offset-4">
             Entrar na minha conta
           </Link>
         </p>
