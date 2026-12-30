@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { QRCodeSVG } from "qrcode.react";
-import { Gift } from "lucide-react";
+import { ArrowRight, Gift, PlayCircle } from "lucide-react";
 import { appSupabase } from "@/lib/supabase-app";
 import { normalizeCustomerPhone } from "@/lib/customer-phone";
 import { PanelFrame, PanelState } from "@/components/panel-nav";
 import { useStoreAccess } from "@/hooks/use-store-access";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/painel")({ component: DashboardPage });
 
@@ -44,6 +51,8 @@ const segmentIcons: Record<string, string> = {
 
 function DashboardPage() {
   const { store, role, loading, error } = useStoreAccess();
+  const storeId = store?.id;
+  const [introOpen, setIntroOpen] = useState(false);
   const [metrics, setMetrics] = useState({ customers: 0, today: 0, dormant: 0, rewards: 0 });
   const [requests, setRequests] = useState<RequestRow[]>([]);
   const [notice, setNotice] = useState("");
@@ -62,6 +71,32 @@ function DashboardPage() {
   const [results, setResults] = useState<
     { cardId: string; customer: string; balance: number; required: number }[]
   >([]);
+
+  useEffect(() => {
+    if (!storeId) return;
+    let cancelled = false;
+    void appSupabase.auth.getUser().then(({ data: { user } }) => {
+      if (!cancelled && user && !user.user_metadata?.["fidely_intro_video_seen_at"])
+        setIntroOpen(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [storeId]);
+
+  async function dismissIntro() {
+    setIntroOpen(false);
+    const {
+      data: { user },
+    } = await appSupabase.auth.getUser();
+    if (!user || user.user_metadata?.["fidely_intro_video_seen_at"]) return;
+    await appSupabase.auth.updateUser({
+      data: {
+        ...user.user_metadata,
+        fidely_intro_video_seen_at: new Date().toISOString(),
+      },
+    });
+  }
 
   const refresh = useCallback(async () => {
     if (!store) return;
@@ -355,6 +390,51 @@ function DashboardPage() {
       blocked={Boolean(store && !store.entitled)}
       accessStatus={store?.subscription_status}
     >
+      <Dialog
+        open={introOpen}
+        onOpenChange={(open) => {
+          if (!open) void dismissIntro();
+        }}
+      >
+        <DialogContent className="max-h-[92vh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-3xl border-0 p-5 sm:p-7">
+          <DialogHeader className="pr-7 text-left">
+            <div className="mb-1 flex items-center gap-2 text-sm font-bold uppercase tracking-[0.12em] text-emerald-700">
+              <PlayCircle aria-hidden="true" className="size-5" />
+              Bem-vindo ao Fidely
+            </div>
+            <DialogTitle className="text-2xl font-extrabold leading-tight text-[#14255c] sm:text-3xl">
+              Veja como seu cartão fidelidade funciona
+            </DialogTitle>
+            <DialogDescription className="text-sm leading-6 text-slate-600 sm:text-base">
+              Um passo a passo rápido para entender como seus clientes acessam o cartão e recebem
+              carimbos.
+            </DialogDescription>
+          </DialogHeader>
+          <video
+            className="mt-1 aspect-video w-full rounded-2xl bg-slate-950"
+            controls
+            playsInline
+            preload="metadata"
+            aria-label="Videoaula de introdução ao cartão fidelidade Fidely"
+          >
+            <source src="/videoaula-fidely-primeiro-cartao.mp4" type="video/mp4" />
+            Seu navegador não consegue reproduzir este vídeo. Tente abrir em outro navegador.
+          </video>
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs leading-5 text-slate-500">
+              Esta apresentação aparece uma vez por conta. Você pode rever o vídeo em Suporte 24h.
+            </p>
+            <button
+              type="button"
+              onClick={() => void dismissIntro()}
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#14255c] px-5 font-bold text-white transition hover:bg-[#203b83] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200"
+            >
+              Ir ao painel
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <PanelState loading={loading} error={error}>
         {!store ? (
           <div className="mt-6 rounded-2xl bg-white p-6">
