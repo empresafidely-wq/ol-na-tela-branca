@@ -223,8 +223,21 @@ function AdminPage() {
         data: { accessToken, storeIds: deleteModalIds },
       });
       setDeleteModalIds(null);
-      if ("deletedIds" in result && result.deletedIds.length > 0) await load(accessToken);
-      setNotice(result.message);
+      if ("deletedIds" in result && result.deletedIds.length > 0) {
+        const deletedIds = new Set(result.deletedIds);
+        setSelectedStoreIds((current) => new Set([...current].filter((id) => !deletedIds.has(id))));
+        await load(accessToken);
+      }
+      const failureDetails =
+        "failed" in result && result.failed.length > 0
+          ? result.failed
+              .map(({ storeId, message }) => {
+                const storeName = dashboard?.stores.find((store) => store.id === storeId)?.name;
+                return `${storeName ?? "Loja selecionada"}: ${message}`;
+              })
+              .join(" ")
+          : "";
+      setNotice(failureDetails ? `${result.message} ${failureDetails}` : result.message);
     } catch {
       setNotice("Não consegui concluir a exclusão. Atualize a página e tente novamente.");
     } finally {
