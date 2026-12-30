@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Eye, EyeOff } from "lucide-react";
 import { appSupabase, errorMessage } from "@/lib/supabase-app";
 
 export const Route = createFileRoute("/entrar")({ component: SignInPage });
@@ -8,6 +9,7 @@ function SignInPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -39,7 +41,7 @@ function SignInPage() {
       return;
     }
 
-    const hasStoreDraft = window.sessionStorage.getItem("carimbou.store-draft.v1") !== null;
+    const hasStoreDraft = window.sessionStorage.getItem("carimbou.store-draft.v2") !== null;
     await navigate({ href: hasStoreDraft ? "/criar" : "/painel" });
   }
 
@@ -69,15 +71,30 @@ function SignInPage() {
           </label>
           <label className="block text-sm font-semibold">
             Senha
-            <input
-              required
-              type="password"
-              autoComplete={creating ? "new-password" : "current-password"}
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4 text-base"
-            />
+            <span className="relative mt-2 block">
+              <input
+                required
+                type={showPassword ? "text" : "password"}
+                autoComplete={creating ? "new-password" : "current-password"}
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="min-h-12 w-full rounded-xl border border-slate-300 px-4 pr-12 text-base"
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((visible) => !visible)}
+                className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-r-xl text-slate-600 hover:text-[#14255c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#14255c]"
+              >
+                {showPassword ? (
+                  <EyeOff aria-hidden="true" className="size-5" />
+                ) : (
+                  <Eye aria-hidden="true" className="size-5" />
+                )}
+              </button>
+            </span>
           </label>
           <button
             disabled={busy}

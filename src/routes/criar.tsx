@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Eye,
+  EyeOff,
   Gift,
   Heart,
   ImagePlus,
@@ -56,7 +58,7 @@ const loadingItems = [
   "Validando o seu acesso",
   "Criando a sua loja",
   "Preparando cartão e prêmio",
-  "Abrindo o seu painel",
+  "Finalizando e abrindo o painel",
 ];
 
 function readDraft(): Draft {
@@ -85,6 +87,7 @@ function CreateStorePage() {
   const [step, setStep] = useState(draft.step);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(true);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -139,6 +142,7 @@ function CreateStorePage() {
     setBusy(true);
     setMessage("");
     setLoadingStage(0);
+    await new Promise((resolve) => window.setTimeout(resolve, 450));
     const {
       data: { user: currentUser },
     } = await appSupabase.auth.getUser();
@@ -166,7 +170,6 @@ function CreateStorePage() {
       setSignedIn(true);
     }
     setLoadingStage(1);
-    setLoadingStage(2);
     const params = new URLSearchParams(window.location.search);
     const { data: storeId, error } = await appSupabase.rpc("create_store", {
       p_name: name.trim(),
@@ -189,6 +192,7 @@ function CreateStorePage() {
       );
       return;
     }
+    setLoadingStage(2);
     if (logoFile && storeId) {
       const path = `${storeId}/logo`;
       const { error: uploadError } = await appSupabase.storage
@@ -211,8 +215,9 @@ function CreateStorePage() {
         );
       }
     }
+    await new Promise((resolve) => window.setTimeout(resolve, 550));
     setLoadingStage(3);
-    await new Promise((resolve) => window.setTimeout(resolve, 350));
+    await new Promise((resolve) => window.setTimeout(resolve, 650));
     setLoadingStage(4);
     await new Promise((resolve) => window.setTimeout(resolve, 300));
     window.sessionStorage.removeItem(draftKey);
@@ -619,15 +624,30 @@ function CreateStorePage() {
                             <span className="font-normal text-[#9693a0]">
                               (mínimo 8 caracteres)
                             </span>
-                            <input
-                              required
-                              type="password"
-                              minLength={8}
-                              autoComplete="new-password"
-                              value={password}
-                              onChange={(event) => setPassword(event.target.value)}
-                              className="mt-2 min-h-13 w-full rounded-2xl border border-white/25 bg-[#064b32] px-4 text-base font-normal text-white outline-none transition focus:border-[#ffe078] focus:ring-4 focus:ring-[#ffe078]/15"
-                            />
+                            <span className="relative mt-2 block">
+                              <input
+                                required
+                                type={showPassword ? "text" : "password"}
+                                minLength={8}
+                                autoComplete="new-password"
+                                value={password}
+                                onChange={(event) => setPassword(event.target.value)}
+                                className="min-h-13 w-full rounded-2xl border border-white/25 bg-[#064b32] px-4 pr-12 text-base font-normal text-white outline-none transition focus:border-[#ffe078] focus:ring-4 focus:ring-[#ffe078]/15"
+                              />
+                              <button
+                                type="button"
+                                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                                aria-pressed={showPassword}
+                                onClick={() => setShowPassword((visible) => !visible)}
+                                className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-r-2xl text-white/75 transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ffe078]"
+                              >
+                                {showPassword ? (
+                                  <EyeOff aria-hidden="true" className="size-5" />
+                                ) : (
+                                  <Eye aria-hidden="true" className="size-5" />
+                                )}
+                              </button>
+                            </span>
                           </label>
                         </>
                       )}

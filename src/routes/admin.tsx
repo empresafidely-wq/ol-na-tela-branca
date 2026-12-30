@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { Eye, EyeOff } from "lucide-react";
 import { appSupabase } from "@/lib/supabase-app";
 import {
   loadAdminDashboard,
@@ -47,6 +48,7 @@ function money(value: number) {
 function AdminPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [accessToken, setAccessToken] = useState("");
   const [dashboard, setDashboard] = useState<AdminDashboard | null>(null);
   const [trialDays, setTrialDays] = useState("7");
@@ -207,14 +209,29 @@ function AdminPage() {
               </label>
               <label className="block text-sm font-semibold text-[#14255c]">
                 Senha
-                <input
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  required
-                  className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4"
-                />
+                <span className="relative mt-2 block">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    required
+                    className="min-h-12 w-full rounded-xl border border-slate-300 px-4 pr-12"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                    aria-pressed={showPassword}
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-r-xl text-slate-600 hover:text-[#14255c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#14255c]"
+                  >
+                    {showPassword ? (
+                      <EyeOff aria-hidden="true" className="size-5" />
+                    ) : (
+                      <Eye aria-hidden="true" className="size-5" />
+                    )}
+                  </button>
+                </span>
               </label>
               <button
                 disabled={busy}

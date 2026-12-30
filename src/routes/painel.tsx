@@ -573,26 +573,54 @@ function DashboardPage() {
                   Abrir cadastro público
                 </a>
               </div>
-              <div className="mt-5 grid gap-5 rounded-2xl bg-[#f8f7fb] p-4 sm:grid-cols-[auto_1fr] sm:items-center sm:p-5">
+              <div className="mt-5 grid gap-5 rounded-2xl bg-[#f8f7fb] p-4 sm:grid-cols-[minmax(0,1.2fr)_1fr] sm:items-center sm:p-5">
                 <div
                   id="store-qr-print"
-                  className="mx-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"
+                  className="mx-auto w-full max-w-sm overflow-hidden rounded-[1.75rem] border border-white/30 p-5 text-center text-white shadow-[0_22px_42px_-24px_rgba(15,23,42,.7)]"
+                  style={{ backgroundColor: store.brand_color }}
                 >
-                  {publicCardUrl ? (
-                    <QRCodeSVG
-                      value={publicCardUrl}
-                      size={192}
-                      level="H"
-                      includeMargin
-                      title={`QR para cadastro na loja ${store.name}`}
-                      fgColor="#14255c"
-                      bgColor="#ffffff"
-                    />
-                  ) : (
-                    <div className="grid size-48 place-items-center text-sm text-slate-500">
-                      Preparando o QR…
+                  <div className="flex items-center justify-center gap-3 text-left">
+                    {store.logo_url ? (
+                      <img
+                        src={store.logo_url}
+                        alt={`Logo da loja ${store.name}`}
+                        className="size-14 rounded-2xl border border-white/60 bg-white object-cover shadow-md"
+                      />
+                    ) : (
+                      <span className="grid size-14 place-items-center rounded-2xl border border-white/40 bg-white/15 text-2xl font-extrabold shadow-md">
+                        {store.name.trim().charAt(0).toLocaleUpperCase("pt-BR")}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="break-words text-xl font-extrabold leading-tight">
+                        {store.name}
+                      </p>
+                      <p className="mt-1 text-sm font-medium text-white/80">Cartão fidelidade</p>
                     </div>
-                  )}
+                  </div>
+                  <p className="mx-auto mt-5 max-w-[18rem] text-sm font-semibold leading-5 text-white/90">
+                    Aponte a câmera e comece a juntar carimbos
+                  </p>
+                  <div className="mx-auto mt-4 grid size-56 max-w-full place-items-center rounded-[1.35rem] bg-white p-3 shadow-[0_12px_26px_-14px_rgba(0,0,0,.45)]">
+                    {publicCardUrl ? (
+                      <QRCodeSVG
+                        value={publicCardUrl}
+                        size={192}
+                        level="H"
+                        includeMargin
+                        title={`QR para cadastro na loja ${store.name}`}
+                        fgColor={store.brand_color}
+                        bgColor="#ffffff"
+                      />
+                    ) : (
+                      <div className="grid size-48 place-items-center text-sm text-slate-500">
+                        Preparando o QR…
+                      </div>
+                    )}
+                  </div>
+                  <p className="mt-4 text-xs font-semibold uppercase tracking-[0.16em] text-white/75">
+                    Escaneie para participar
+                  </p>
                 </div>
                 <div className="text-center sm:text-left">
                   <h3 className="font-bold text-[#14255c]">Pronto para usar</h3>
@@ -609,7 +637,7 @@ function DashboardPage() {
                   </button>
                 </div>
               </div>
-              <style>{`@media print { body * { visibility: hidden !important; } #store-qr-print, #store-qr-print * { visibility: visible !important; } #store-qr-print { position: fixed; inset: 0; display: grid; place-items: center; width: 100vw; height: 100vh; border: 0 !important; box-shadow: none !important; } }`}</style>
+              <style>{`@media print { @page { size: A5 portrait; margin: 12mm; } body * { visibility: hidden !important; } #store-qr-print, #store-qr-print * { visibility: visible !important; } #store-qr-print { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; width: 100%; max-width: 112mm; height: 170mm; margin: auto; border: 0 !important; box-shadow: none !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; } }`}</style>
             </section>
             {role === "staff" && (
               <p className="mt-4 text-sm text-slate-500">
