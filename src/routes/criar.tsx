@@ -414,17 +414,17 @@ function CreateStorePage() {
                             ? "Escolha o prêmio e os carimbos"
                             : "Seu cartão está quase pronto"}
                   </h1>
-                  <p className="mt-2 text-sm leading-6 text-white/80 sm:text-base">
-                    {step === 0
-                      ? "Como se chama o seu negócio? E quantos clientes vão usar o cartão?"
-                      : step === 1
+                  {step !== 0 && (
+                    <p className="mt-2 text-sm leading-6 text-white/80 sm:text-base">
+                      {step === 1
                         ? "Escolha o segmento para adaptar o visual do cartão ao seu negócio."
                         : step === 2
                           ? "Adicione a logo e escolha a cor do cartão."
                           : step === 3
                             ? "Defina o presente e quantos carimbos o cliente precisa juntar."
                             : "Crie seu acesso para guardar tudo e abrir o painel."}
-                  </p>
+                    </p>
+                  )}
 
                   {step === 0 && (
                     <div className="mt-5 space-y-5">
