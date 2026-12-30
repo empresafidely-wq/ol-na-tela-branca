@@ -194,17 +194,21 @@ function CreateStorePage() {
     }
     setLoadingStage(2);
     if (logoFile && storeId) {
-      const path = `${storeId}/logo`;
+      const extension =
+        logoFile.type === "image/png" ? "png" : logoFile.type === "image/webp" ? "webp" : "jpg";
+      const path = `${storeId}/${crypto.randomUUID()}.${extension}`;
       const { error: uploadError } = await appSupabase.storage
         .from("store-logos")
-        .upload(path, logoFile, { upsert: true, contentType: logoFile.type, cacheControl: "3600" });
+        .upload(path, logoFile, { contentType: logoFile.type, cacheControl: "31536000" });
       if (!uploadError) {
         const logoUrl = appSupabase.storage.from("store-logos").getPublicUrl(path).data.publicUrl;
-        const { error: logoSaveError } = await appSupabase
+        const { data: savedLogo, error: logoSaveError } = await appSupabase
           .from("stores")
           .update({ logo_url: logoUrl })
-          .eq("id", storeId);
-        if (logoSaveError) {
+          .eq("id", storeId)
+          .select("id")
+          .maybeSingle();
+        if (logoSaveError || !savedLogo) {
           setMessage(
             "A loja foi criada, mas não conseguimos salvar a logo. Você pode adicioná-la em Configurações.",
           );

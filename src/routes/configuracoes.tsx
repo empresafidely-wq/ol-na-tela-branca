@@ -26,6 +26,17 @@ const segmentIcons: Record<string, string> = {
   outro: "✨",
 };
 
+const cardColors = [
+  { value: "#0f7a4a", label: "Verde" },
+  { value: "#14255c", label: "Azul-marinho" },
+  { value: "#a82e58", label: "Rosa" },
+  { value: "#7c3aed", label: "Roxo" },
+  { value: "#c2410c", label: "Laranja" },
+  { value: "#374151", label: "Grafite" },
+  { value: "#0f766e", label: "Turquesa" },
+  { value: "#b45309", label: "Dourado" },
+];
+
 function describeLogoUploadError(message: string) {
   const normalized = message.toLowerCase();
   if (
@@ -54,6 +65,7 @@ function describeLogoUploadError(message: string) {
 function SettingsPage() {
   const { store, role, loading, error, reload } = useStoreAccess();
   const [name, setName] = useState("");
+  const [brandColor, setBrandColor] = useState("#0f7a4a");
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [removeLogo, setRemoveLogo] = useState(false);
@@ -76,6 +88,7 @@ function SettingsPage() {
   useEffect(() => {
     if (!store) return;
     setName(store.name);
+    setBrandColor(store.brand_color);
     setLogoFile(null);
     setRemoveLogo(false);
     setInterval(String(store.stamp_interval_minutes));
@@ -102,10 +115,12 @@ function SettingsPage() {
     setNotice("");
     let logoUrl = removeLogo ? null : store.logo_url;
     if (logoFile) {
-      const path = `${store.id}/logo`;
+      const extension =
+        logoFile.type === "image/png" ? "png" : logoFile.type === "image/webp" ? "webp" : "jpg";
+      const path = `${store.id}/${crypto.randomUUID()}.${extension}`;
       const { error: uploadError } = await appSupabase.storage
         .from("store-logos")
-        .upload(path, logoFile, { upsert: true, contentType: logoFile.type, cacheControl: "3600" });
+        .upload(path, logoFile, { contentType: logoFile.type, cacheControl: "31536000" });
       if (uploadError) {
         setBusy(false);
         setNotice(describeLogoUploadError(uploadError.message));
@@ -113,7 +128,7 @@ function SettingsPage() {
       }
       logoUrl = appSupabase.storage.from("store-logos").getPublicUrl(path).data.publicUrl;
     }
-    const { error: updateError } = await appSupabase
+    const { data: updatedStore, error: updateError } = await appSupabase
       .from("stores")
       .update({
         name: name.trim(),
@@ -122,18 +137,25 @@ function SettingsPage() {
         max_stamps_per_day: Number(perDay),
         inactive_days: Number(inactive),
       })
-      .eq("id", store.id);
+      .eq("id", store.id)
+      .select("id")
+      .maybeSingle();
     if (updateError) {
       setBusy(false);
       setNotice(updateError.message);
       return;
     }
-    if (Number(stampCount) !== store.stamps_required) {
+    if (!updatedStore) {
+      setBusy(false);
+      setNotice("O Supabase não confirmou a gravação da loja. Entre novamente e tente salvar.");
+      return;
+    }
+    if (Number(stampCount) !== store.stamps_required || brandColor !== store.brand_color) {
       const { error: programError } = await appSupabase.rpc("update_store_card", {
         p_store_id: store.id,
         p_reward_name: store.reward_name,
         p_stamps_required: Number(stampCount),
-        p_brand_color: store.brand_color,
+        p_brand_color: brandColor,
       });
       if (programError) {
         setBusy(false);
@@ -175,7 +197,7 @@ function SettingsPage() {
               <div className="mx-auto mt-5 max-w-lg [perspective:1100px]">
                 <div
                   className="relative overflow-hidden rounded-[1.8rem] border border-white/25 p-5 text-white shadow-[0_26px_44px_-20px_rgba(14,26,56,0.55),inset_0_1px_0_rgba(255,255,255,0.32)] [transform:perspective(1100px)_rotateX(2deg)] sm:p-6"
-                  style={{ backgroundColor: store.brand_color }}
+                  style={{ backgroundColor: brandColor }}
                 >
                   <div className="pointer-events-none absolute -right-9 -top-12 size-40 rounded-full border border-white/10 bg-white/[0.04]" />
                   <div className="relative flex items-center gap-3">
@@ -262,6 +284,35 @@ function SettingsPage() {
                     className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4"
                   />
                 </label>
+                <fieldset className="rounded-2xl border border-slate-200 p-4">
+                  <legend className="px-1 text-sm font-bold text-[#14255c]">Cor do cartão</legend>
+                  <div className="flex flex-wrap gap-3" aria-label="Escolha a cor do cartão">
+                    {cardColors.map((color) => (
+                      <button
+                        key={color.value}
+                        type="button"
+                        aria-label={color.label}
+                        aria-pressed={brandColor.toLowerCase() === color.value.toLowerCase()}
+                        onClick={() => setBrandColor(color.value)}
+                        className={`size-10 rounded-full border-2 shadow-sm transition ${brandColor.toLowerCase() === color.value.toLowerCase() ? "scale-110 border-[#14255c] ring-2 ring-[#14255c]/20" : "border-white hover:scale-105"}`}
+                        style={{ backgroundColor: color.value }}
+                      />
+                    ))}
+                    <label className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 px-3 text-xs font-semibold text-slate-600">
+                      Cor personalizada
+                      <input
+                        type="color"
+                        aria-label="Escolher outra cor"
+                        value={/^#[0-9a-f]{6}$/i.test(brandColor) ? brandColor : "#0f7a4a"}
+                        onChange={(event) => setBrandColor(event.target.value)}
+                        className="size-7 cursor-pointer border-0 bg-transparent p-0"
+                      />
+                    </label>
+                  </div>
+                  <p className="mt-2 text-xs text-slate-500">
+                    A prévia acima mostra a cor aplicada ao cartão.
+                  </p>
+                </fieldset>
                 <div className="rounded-2xl border border-slate-200 p-4">
                   <label
                     className="block text-sm font-semibold text-[#14255c]"
