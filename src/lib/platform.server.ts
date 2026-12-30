@@ -469,8 +469,18 @@ export const deletePlatformStores = createServerFn({ method: "POST" })
         .eq("id", storeId)
         .select("id")
         .maybeSingle();
-      if (deleteError || !deleted) {
-        failed.push({ storeId, message: "Não consegui remover a loja do banco de dados." });
+      if (deleteError) {
+        failed.push({
+          storeId,
+          message: `O banco recusou a exclusão (${deleteError.code ?? "sem código"}): ${deleteError.message}`,
+        });
+        continue;
+      }
+      if (!deleted) {
+        failed.push({
+          storeId,
+          message: "O banco não retornou a loja excluída. Ela pode já ter sido removida ou o ID não corresponde a uma loja acessível.",
+        });
         continue;
       }
       deletedIds.push(storeId);
