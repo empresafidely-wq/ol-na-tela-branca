@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -74,8 +74,32 @@ function readDraft(): Draft {
   }
 }
 
+function formatOwnerWhatsapp(value: string) {
+  const trimmed = value.trim();
+  if (trimmed.startsWith("+")) return `+${trimmed.slice(1).replace(/\D/g, "").slice(0, 15)}`;
+  const digits = trimmed.replace(/\D/g, "").slice(0, 11);
+  if (digits.length <= 2) return digits ? `(${digits})` : "";
+  const ddd = digits.slice(0, 2);
+  const local = digits.slice(2);
+  if (local.length === 0) return `(${ddd})`;
+  const firstGroupLength = digits.length === 11 ? 5 : 4;
+  if (local.length <= firstGroupLength) return `(${ddd}) ${local}`;
+  return `(${ddd}) ${local.slice(0, firstGroupLength)}-${local.slice(firstGroupLength, firstGroupLength + 4)}`;
+}
+
+function caretAfterPhoneDigits(value: string, digitCount: number) {
+  if (digitCount === 0) return value.startsWith("+") ? 1 : 0;
+  let seen = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    if (/\d/.test(value[index] ?? "")) seen += 1;
+    if (seen === digitCount) return index + 1;
+  }
+  return value.length;
+}
+
 function CreateStorePage() {
   const navigate = useNavigate();
+  const ownerWhatsappInput = useRef<HTMLInputElement>(null);
   const [draft] = useState(readDraft);
   const [name, setName] = useState(draft.name);
   const [business, setBusiness] = useState(draft.business);
@@ -634,7 +658,21 @@ function CreateStorePage() {
                           autoComplete="tel"
                           inputMode="tel"
                           value={ownerWhatsapp}
-                          onChange={(event) => setOwnerWhatsapp(event.target.value)}
+                          maxLength={16}
+                          onChange={(event) => {
+                            const input = event.currentTarget;
+                            const caret = input.selectionStart ?? input.value.length;
+                            const digitCount = input.value
+                              .slice(0, caret)
+                              .replace(/\D/g, "").length;
+                            const formatted = formatOwnerWhatsapp(input.value);
+                            setOwnerWhatsapp(formatted);
+                            requestAnimationFrame(() => {
+                              const nextCaret = caretAfterPhoneDigits(formatted, digitCount);
+                              ownerWhatsappInput.current?.setSelectionRange(nextCaret, nextCaret);
+                            });
+                          }}
+                          ref={ownerWhatsappInput}
                           placeholder="(11) 99999-9999"
                           className="mt-2 min-h-13 w-full rounded-2xl border border-white/25 bg-[#064b32] px-4 text-base font-normal text-white outline-none transition placeholder:text-white/45 focus:border-[#ffe078] focus:ring-4 focus:ring-[#ffe078]/15"
                         />

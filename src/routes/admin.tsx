@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Trash2 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { appSupabase } from "@/lib/supabase-app";
 import {
   loadAdminDashboard,
+  deletePlatformStores,
   savePlatformTrialDays,
   updateActivePlanEndDates,
   updatePlatformStore,
@@ -81,6 +82,8 @@ function AdminPage() {
   const [trialDays, setTrialDays] = useState("7");
   const [activePlanEndAt, setActivePlanEndAt] = useState("");
   const [edits, setEdits] = useState<Record<string, StoreEdit>>({});
+  const [selectedStoreIds, setSelectedStoreIds] = useState<Set<string>>(() => new Set());
+  const [deleteModalIds, setDeleteModalIds] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -95,6 +98,7 @@ function AdminPage() {
         setNotice(data.error);
       } else {
         setDashboard(data);
+        setSelectedStoreIds(new Set());
         setTrialDays(String(data.settings.trialDays));
         setEdits(
           Object.fromEntries(
@@ -203,6 +207,29 @@ function AdminPage() {
     setBusy(false);
     setNotice(result.success ? "Loja atualizada." : result.message);
     if (result.success) await load(accessToken);
+  }
+
+  async function deleteSelectedStores() {
+    if (!deleteModalIds || deleteModalIds.length === 0) return;
+    if (!accessToken) {
+      setNotice("Sua sessão expirou. Entre novamente para continuar.");
+      setDeleteModalIds(null);
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await deletePlatformStores({
+        data: { accessToken, storeIds: deleteModalIds },
+      });
+      setDeleteModalIds(null);
+      if ("deletedIds" in result && result.deletedIds.length > 0) await load(accessToken);
+      setNotice(result.message);
+    } catch {
+      setNotice("Não consegui concluir a exclusão. Atualize a página e tente novamente.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function signOut() {
@@ -410,6 +437,42 @@ function AdminPage() {
                   {dashboard.stores.length} lojas
                 </span>
               </div>
+              {dashboard.stores.length > 0 && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+                  <label className="flex min-h-10 items-center gap-3 text-sm font-semibold text-[#14255c]">
+                    <input
+                      type="checkbox"
+                      checked={
+                        dashboard.stores.length > 0 &&
+                        dashboard.stores.every((store) => selectedStoreIds.has(store.id))
+                      }
+                      onChange={(event) =>
+                        setSelectedStoreIds(
+                          event.target.checked
+                            ? new Set(dashboard.stores.map((store) => store.id))
+                            : new Set(),
+                        )
+                      }
+                      className="size-5 accent-[#14255c]"
+                    />
+                    Selecionar todos os lojistas ({dashboard.stores.length})
+                  </label>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-sm text-slate-600">
+                      {selectedStoreIds.size} selecionado(s)
+                    </span>
+                    <button
+                      type="button"
+                      disabled={selectedStoreIds.size === 0 || busy}
+                      onClick={() => setDeleteModalIds([...selectedStoreIds])}
+                      className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-red-700 px-4 text-sm font-bold text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Trash2 aria-hidden="true" className="size-4" />
+                      Excluir selecionados
+                    </button>
+                  </div>
+                </div>
+              )}
               {dashboard.stores.length === 0 ? (
                 <p className="mt-3 rounded-2xl bg-white p-5 text-slate-600">
                   Nenhuma loja cadastrada ainda.
@@ -429,6 +492,22 @@ function AdminPage() {
                         key={store.id}
                         className="rounded-2xl border border-slate-200 bg-white p-5"
                       >
+                        <label className="mb-3 flex min-h-9 items-center gap-2 text-sm font-semibold text-slate-600">
+                          <input
+                            type="checkbox"
+                            checked={selectedStoreIds.has(store.id)}
+                            onChange={(event) =>
+                              setSelectedStoreIds((current) => {
+                                const next = new Set(current);
+                                if (event.target.checked) next.add(store.id);
+                                else next.delete(store.id);
+                                return next;
+                              })
+                            }
+                            className="size-5 accent-[#14255c]"
+                          />
+                          Selecionar lojista
+                        </label>
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
@@ -522,6 +601,61 @@ function AdminPage() {
               <p role="status" className="mt-4 rounded-xl bg-[#eef1fb] p-3 text-sm text-[#14255c]">
                 {notice}
               </p>
+            )}
+            {deleteModalIds && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm"
+                role="presentation"
+                onMouseDown={(event) => {
+                  if (event.target === event.currentTarget && !busy) setDeleteModalIds(null);
+                }}
+              >
+                <section
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="delete-stores-title"
+                  className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-8"
+                >
+                  <h2 id="delete-stores-title" className="text-2xl font-extrabold text-red-800">
+                    Excluir {deleteModalIds.length === 1 ? "lojista" : "lojistas"}?
+                  </h2>
+                  <p className="mt-3 leading-6 text-slate-700">
+                    Esta ação remove permanentemente a loja e os dados operacionais associados, como
+                    clientes, cartões, carimbos e mensagens. O login do responsável e o histórico
+                    financeiro do Fidely serão preservados.
+                  </p>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">
+                    O sistema tentará cancelar assinaturas recorrentes e cobranças Pix pendentes no
+                    Mercado Pago primeiro. Se algum cancelamento falhar, aquela loja não será
+                    excluída.
+                  </p>
+                  <ul className="mt-4 max-h-40 space-y-1 overflow-y-auto rounded-xl bg-slate-50 p-3 text-sm font-semibold text-[#14255c]">
+                    {dashboard?.stores
+                      .filter((store) => deleteModalIds.includes(store.id))
+                      .map((store) => (
+                        <li key={store.id}>{store.name}</li>
+                      ))}
+                  </ul>
+                  <div className="mt-6 flex flex-wrap justify-end gap-3">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setDeleteModalIds(null)}
+                      className="min-h-11 rounded-xl border border-slate-300 px-4 font-semibold text-[#14255c] disabled:opacity-50"
+                    >
+                      Manter lojista(s)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void deleteSelectedStores()}
+                      className="min-h-11 rounded-xl bg-red-700 px-4 font-bold text-white hover:bg-red-800 disabled:opacity-50"
+                    >
+                      {busy ? "Excluindo…" : "Confirmar exclusão"}
+                    </button>
+                  </div>
+                </section>
+              </div>
             )}
           </>
         )}

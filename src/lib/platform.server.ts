@@ -21,6 +21,9 @@ const checkoutSchema = accessSchema.extend({
   planKey: z.enum(["base", "pro", "business"]),
 });
 const cancelSubscriptionSchema = accessSchema.extend({ storeId: z.string().uuid() });
+const deleteStoresSchema = accessSchema.extend({
+  storeIds: z.array(z.string().uuid()).min(1).max(100),
+});
 
 type AdminIdentity = { id: string; email: string };
 type StoreDashboardRow = {
@@ -363,6 +366,125 @@ export const updatePlatformStore = createServerFn({ method: "POST" })
       if (error) return { success: false as const, message: "Não foi possível ajustar o teste." };
     }
     return { success: true as const };
+  });
+
+export const deletePlatformStores = createServerFn({ method: "POST" })
+  .validator((data: unknown) => deleteStoresSchema.parse(data))
+  .handler(async ({ data }) => {
+    const authorization = await requirePlatformAdmin(data.accessToken);
+    if (!authorization.context)
+      return { success: false as const, message: "Acesso administrativo negado." };
+
+    const admin = authorization.context.admin;
+    const mpToken = process.env["MERCADOPAGO_ACCESS_TOKEN"];
+    const deletedIds: string[] = [];
+    const failed: { storeId: string; message: string }[] = [];
+    for (const storeId of [...new Set(data.storeIds)]) {
+      const [
+        { data: subscription, error: subscriptionError },
+        { data: pending, error: paymentError },
+      ] = await Promise.all([
+        admin
+          .from("subscriptions")
+          .select("mercadopago_preapproval_id,status")
+          .eq("store_id", storeId)
+          .maybeSingle(),
+        admin
+          .from("platform_payments")
+          .select("provider_payment_id")
+          .eq("store_id", storeId)
+          .eq("status", "pending"),
+      ]);
+      if (subscriptionError || paymentError) {
+        failed.push({ storeId, message: "Não consegui verificar cobranças e assinatura." });
+        continue;
+      }
+
+      const preapprovalId = subscription?.mercadopago_preapproval_id;
+      const shouldCancelPreapproval = Boolean(
+        preapprovalId && !["cancelled", "expired"].includes(subscription?.status ?? ""),
+      );
+      if ((shouldCancelPreapproval || (pending?.length ?? 0) > 0) && !mpToken) {
+        failed.push({ storeId, message: "Configure o Mercado Pago antes de excluir esta loja." });
+        continue;
+      }
+
+      let cancellationFailed = false;
+      if (shouldCancelPreapproval && preapprovalId && mpToken) {
+        const response = await fetch(
+          `https://api.mercadopago.com/preapproval/${encodeURIComponent(preapprovalId)}`,
+          {
+            method: "PUT",
+            headers: { Authorization: `Bearer ${mpToken}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ status: "cancelled" }),
+          },
+        );
+        if (!response.ok) {
+          failed.push({
+            storeId,
+            message: "Não consegui cancelar a assinatura recorrente no Mercado Pago.",
+          });
+          cancellationFailed = true;
+        }
+      }
+      if (cancellationFailed) continue;
+
+      for (const payment of pending ?? []) {
+        if (!mpToken) {
+          cancellationFailed = true;
+          break;
+        }
+        const response = await fetch(
+          `https://api.mercadopago.com/v1/payments/${encodeURIComponent(payment.provider_payment_id)}`,
+          {
+            method: "PUT",
+            headers: { Authorization: `Bearer ${mpToken}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ status: "cancelled" }),
+          },
+        );
+        if (!response.ok) {
+          failed.push({ storeId, message: "Não consegui cancelar uma cobrança Pix pendente." });
+          cancellationFailed = true;
+          break;
+        }
+        const { error } = await admin
+          .from("platform_payments")
+          .update({ status: "cancelled", updated_at: new Date().toISOString() })
+          .eq("provider_payment_id", payment.provider_payment_id)
+          .eq("status", "pending");
+        if (error) {
+          failed.push({
+            storeId,
+            message: "O Pix foi cancelado, mas não consegui atualizar o histórico.",
+          });
+          cancellationFailed = true;
+          break;
+        }
+      }
+      if (cancellationFailed) continue;
+
+      const { data: deleted, error: deleteError } = await admin
+        .from("stores")
+        .delete()
+        .eq("id", storeId)
+        .select("id")
+        .maybeSingle();
+      if (deleteError || !deleted) {
+        failed.push({ storeId, message: "Não consegui remover a loja do banco de dados." });
+        continue;
+      }
+      deletedIds.push(storeId);
+    }
+
+    return {
+      success: failed.length === 0,
+      deletedIds,
+      failed,
+      message:
+        failed.length === 0
+          ? `${deletedIds.length} loja(s) removida(s). O login do responsável e o histórico financeiro foram preservados.`
+          : `${deletedIds.length} loja(s) removida(s); ${failed.length} não foram excluídas porque uma cobrança/assinatura não pôde ser cancelada ou validada.`,
+    } as const;
   });
 
 export const getBillingAvailability = createServerFn({ method: "GET" }).handler(() => ({
