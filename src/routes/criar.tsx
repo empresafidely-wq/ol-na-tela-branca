@@ -1,6 +1,15 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Check, Gift, Heart, QrCode, Sparkles, Star } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Gift,
+  Heart,
+  ImagePlus,
+  QrCode,
+  Sparkles,
+} from "lucide-react";
 import { appSupabase, errorMessage } from "@/lib/supabase-app";
 
 export const Route = createFileRoute("/criar")({ component: CreateStorePage });
@@ -12,6 +21,7 @@ type Draft = {
   color: string;
   reward: string;
   required: string;
+  customerRange: string;
   step: number;
 };
 const emptyDraft: Draft = {
@@ -20,6 +30,7 @@ const emptyDraft: Draft = {
   color: "#117650",
   reward: "",
   required: "10",
+  customerRange: "Até 50",
   step: 0,
 };
 
@@ -54,7 +65,7 @@ function readDraft(): Draft {
     const value = window.sessionStorage.getItem(draftKey);
     if (!value) return emptyDraft;
     const draft = JSON.parse(value) as Partial<Draft>;
-    return { ...emptyDraft, ...draft, step: Math.max(0, Math.min(Number(draft.step) || 0, 2)) };
+    return { ...emptyDraft, ...draft, step: Math.max(0, Math.min(Number(draft.step) || 0, 4)) };
   } catch {
     return emptyDraft;
   }
@@ -68,6 +79,9 @@ function CreateStorePage() {
   const [color, setColor] = useState(draft.color);
   const [reward, setReward] = useState(draft.reward);
   const [required, setRequired] = useState(draft.required);
+  const [customerRange, setCustomerRange] = useState(draft.customerRange);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [step, setStep] = useState(draft.step);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -78,6 +92,12 @@ function CreateStorePage() {
   const [message, setMessage] = useState("");
   const [loadingStage, setLoadingStage] = useState(0);
   const selectedSegment = segments.find((segment) => segment.id === business) ?? segments.at(-1)!;
+  const journeyStage = step === 0 ? 0 : step < 4 ? 1 : 2;
+  const journeyCopy = [
+    "Só 3 passos para fidelizar os seus clientes",
+    "Passo 2 de 3: preparando seu cartão",
+    "Passo 3 de 3: criando seu acesso",
+  ][journeyStage];
 
   useEffect(() => {
     void appSupabase.auth.getUser().then(({ data }) => {
@@ -87,11 +107,21 @@ function CreateStorePage() {
   }, []);
 
   useEffect(() => {
+    if (!logoFile) {
+      setLogoPreview(null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(logoFile);
+    setLogoPreview(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [logoFile]);
+
+  useEffect(() => {
     window.sessionStorage.setItem(
       draftKey,
-      JSON.stringify({ name, business, color, reward, required, step }),
+      JSON.stringify({ name, business, color, reward, required, customerRange, step }),
     );
-  }, [name, business, color, reward, required, step]);
+  }, [name, business, color, reward, required, customerRange, step]);
 
   function slugify(value: string) {
     return value
@@ -138,7 +168,7 @@ function CreateStorePage() {
     setLoadingStage(1);
     setLoadingStage(2);
     const params = new URLSearchParams(window.location.search);
-    const { error } = await appSupabase.rpc("create_store", {
+    const { data: storeId, error } = await appSupabase.rpc("create_store", {
       p_name: name.trim(),
       p_slug: slugify(name),
       p_business_type: business,
@@ -158,6 +188,28 @@ function CreateStorePage() {
           : errorMessage(error),
       );
       return;
+    }
+    if (logoFile && storeId) {
+      const path = `${storeId}/logo`;
+      const { error: uploadError } = await appSupabase.storage
+        .from("store-logos")
+        .upload(path, logoFile, { upsert: true, contentType: logoFile.type, cacheControl: "3600" });
+      if (!uploadError) {
+        const logoUrl = appSupabase.storage.from("store-logos").getPublicUrl(path).data.publicUrl;
+        const { error: logoSaveError } = await appSupabase
+          .from("stores")
+          .update({ logo_url: logoUrl })
+          .eq("id", storeId);
+        if (logoSaveError) {
+          setMessage(
+            "A loja foi criada, mas não conseguimos salvar a logo. Você pode adicioná-la em Configurações.",
+          );
+        }
+      } else {
+        setMessage(
+          "A loja foi criada, mas não conseguimos enviar a logo. Você pode adicioná-la em Configurações.",
+        );
+      }
     }
     setLoadingStage(3);
     await new Promise((resolve) => window.setTimeout(resolve, 350));
@@ -196,10 +248,11 @@ function CreateStorePage() {
           </span>
         </header>
 
-        <section aria-label="Criação em três passos" className="relative mt-6 text-center sm:mt-8">
-          <p className="text-base font-extrabold leading-tight sm:text-lg">
-            Só <span className="text-[#ffe078]">3 passos</span> para fidelizar os seus clientes
-          </p>
+        <section
+          aria-label={`Passo ${journeyStage + 1} de 3`}
+          className="relative mt-6 text-center sm:mt-8"
+        >
+          <p className="text-base font-extrabold leading-tight sm:text-lg">{journeyCopy}</p>
         </section>
 
         <div className="mx-auto mt-5 grid max-w-xl gap-4 sm:mt-7 sm:gap-5">
@@ -220,13 +273,17 @@ function CreateStorePage() {
                 <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/[0.11] to-transparent" />
                 <div className="relative flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid size-14 shrink-0 place-items-center rounded-full border-2 border-white/80 bg-gradient-to-br from-[#fffef4] to-[#f1e8c9] text-[#f4b900] shadow-[0_9px_16px_-6px_rgba(0,24,16,0.55),inset_0_2px_3px_rgba(255,255,255,0.9)]">
-                      <span
-                        aria-hidden="true"
-                        className="text-[1.85rem] leading-none drop-shadow-[0_3px_3px_rgba(0,30,15,0.38)]"
-                      >
-                        {selectedSegment.icon}
-                      </span>
+                    <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-white/80 bg-gradient-to-br from-[#fffef4] to-[#f1e8c9] text-[#f4b900] shadow-[0_9px_16px_-6px_rgba(0,24,16,0.55),inset_0_2px_3px_rgba(255,255,255,0.9)]">
+                      {logoPreview ? (
+                        <img src={logoPreview} alt="" className="size-full object-cover" />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="text-[1.85rem] leading-none drop-shadow-[0_3px_3px_rgba(0,30,15,0.38)]"
+                        >
+                          {selectedSegment.icon}
+                        </span>
+                      )}
                     </span>
                     <div className="min-w-0">
                       <p className="truncate font-bold">{name || "Ateliê Aurora"}</p>
@@ -320,45 +377,98 @@ function CreateStorePage() {
                     Vamos criar sua fidelidade
                   </p>
                   <span className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold text-white">
-                    {step + 1} de 3
+                    {journeyStage + 1} de 3
                   </span>
                 </div>
-                <div className="mt-4 grid grid-cols-3 gap-2" aria-label={`Etapa ${step + 1} de 3`}>
+                <div
+                  className="mt-4 grid grid-cols-3 gap-2"
+                  aria-label={`Etapa ${journeyStage + 1} de 3`}
+                >
                   {[0, 1, 2].map((item) => (
                     <span
                       key={item}
-                      className={`h-1.5 rounded-full transition-colors ${item <= step ? "bg-[#ffe078]" : "bg-white/20"}`}
+                      className={`h-1.5 rounded-full transition-colors ${item <= journeyStage ? "bg-[#ffe078]" : "bg-white/20"}`}
                     />
                   ))}
                 </div>
 
                 <form
                   onSubmit={
-                    step === 2
+                    step === 4
                       ? activate
                       : (event) => {
                           event.preventDefault();
-                          setStep((current) => Math.min(current + 1, 2));
+                          setStep((current) => Math.min(current + 1, 4));
                         }
                   }
                   className="mt-7"
                 >
                   <h1 className="text-[1.7rem] font-extrabold leading-tight tracking-tight text-white sm:text-3xl">
                     {step === 0
-                      ? "O que você faz?"
+                      ? "Cartão fidelidade digital da sua empresa"
                       : step === 1
-                        ? "Dê nome ao seu cartão"
-                        : "Seu cartão está quase pronto"}
+                        ? "O que você faz?"
+                        : step === 2
+                          ? "Deixe com a sua cara"
+                          : step === 3
+                            ? "Escolha o prêmio e os carimbos"
+                            : "Seu cartão está quase pronto"}
                   </h1>
                   <p className="mt-2 text-sm leading-6 text-white/80 sm:text-base">
                     {step === 0
-                      ? "Escolha o segmento do seu negócio para personalizar o cartão."
+                      ? "Como se chama o seu negócio? E quantos clientes vão usar o cartão?"
                       : step === 1
-                        ? "Agora escolha o nome, o prêmio, os carimbos e a cor."
-                        : "Crie seu acesso para guardar tudo e abrir o painel."}
+                        ? "Escolha o segmento para adaptar o visual do cartão ao seu negócio."
+                        : step === 2
+                          ? "Adicione a logo e escolha a cor do cartão."
+                          : step === 3
+                            ? "Defina o presente e quantos carimbos o cliente precisa juntar."
+                            : "Crie seu acesso para guardar tudo e abrir o painel."}
                   </p>
 
                   {step === 0 && (
+                    <div className="mt-5 space-y-5">
+                      <label className="block text-sm font-semibold text-white">
+                        Como se chama o seu negócio?
+                        <input
+                          autoFocus
+                          required
+                          minLength={2}
+                          maxLength={80}
+                          value={name}
+                          onChange={(event) => setName(event.target.value)}
+                          placeholder="Ex.: Ateliê da Vila"
+                          className="mt-2 min-h-14 w-full rounded-2xl border-2 border-[#ffe078] bg-[#064b32] px-4 text-base font-medium text-white outline-none transition placeholder:font-normal placeholder:text-white/45 focus:ring-4 focus:ring-[#ffe078]/20"
+                        />
+                      </label>
+                      <fieldset>
+                        <legend className="text-sm font-semibold text-white">
+                          Quantos clientes vão usar o cartão?
+                        </legend>
+                        <p className="mt-1 text-xs text-white/70">Pode ser uma média.</p>
+                        <div className="mt-3 grid grid-cols-2 gap-2">
+                          {["Até 50", "Até 150", "Até 1.500", "Mais de 1.500"].map((range) => (
+                            <label
+                              key={range}
+                              className={`grid min-h-12 cursor-pointer place-items-center rounded-2xl border px-2 text-sm font-bold transition ${customerRange === range ? "border-[#ffe078] bg-[#ffe078] text-[#0d684b]" : "border-white/20 bg-[#064b32] text-white hover:bg-white/10"}`}
+                            >
+                              <input
+                                type="radio"
+                                name="customer-range"
+                                value={range}
+                                checked={customerRange === range}
+                                onChange={() => setCustomerRange(range)}
+                                className="sr-only"
+                              />
+                              {range}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    </div>
+                  )}
+
+                  {step === 1 && (
                     <div className="mt-5">
                       <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
                         {segments.map((segment) => {
@@ -390,33 +500,54 @@ function CreateStorePage() {
                     </div>
                   )}
 
-                  {step === 1 && (
+                  {step === 2 && (
                     <div className="mt-6 space-y-5">
-                      <label className="block text-sm font-semibold text-white">
-                        Nome do negócio
-                        <input
-                          autoFocus
-                          required
-                          minLength={2}
-                          maxLength={80}
-                          value={name}
-                          onChange={(event) => setName(event.target.value)}
-                          placeholder="Ex.: Ateliê da Vila"
-                          className="mt-2 min-h-14 w-full rounded-2xl border-2 border-[#ffe078] bg-[#064b32] px-4 text-base font-medium text-white outline-none transition placeholder:font-normal placeholder:text-white/45 focus:ring-4 focus:ring-[#ffe078]/20"
-                        />
-                        <span className="mt-2 block text-xs font-normal text-white/65">
-                          Você pode mudar esse nome depois.
-                        </span>
-                      </label>
-                      <label className="block text-sm font-semibold text-white">
-                        Tipo de negócio
-                        <span className="mt-2 flex min-h-13 items-center gap-3 rounded-2xl border border-white/25 bg-[#064b32] px-4 text-base text-white">
-                          <span aria-hidden="true" className="text-2xl">
-                            {selectedSegment.icon}
+                      <label className="flex min-h-20 cursor-pointer items-center gap-4 rounded-2xl border border-white/20 bg-[#064b32] p-4 transition hover:bg-white/10">
+                        {logoPreview ? (
+                          <img
+                            src={logoPreview}
+                            alt="Prévia da logo"
+                            className="size-14 rounded-xl object-cover"
+                          />
+                        ) : (
+                          <span className="grid size-14 place-items-center rounded-xl border border-dashed border-white/35 bg-white/5">
+                            <ImagePlus aria-hidden="true" className="size-6 text-[#ffe078]" />
                           </span>
-                          {selectedSegment.label}
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-bold">Logo da loja</span>
+                          <span className="mt-1 block truncate text-xs font-normal text-white/70">
+                            {logoFile?.name ?? "Escolher uma imagem"}
+                          </span>
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                          onChange={(event) => setLogoFile(event.target.files?.[0] ?? null)}
+                          className="sr-only"
+                        />
+                      </label>
+                      <label className="flex items-center justify-between rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm font-semibold text-white">
+                        Cor do cartão
+                        <span className="flex items-center gap-2 text-xs font-medium text-white/75">
+                          {color.toUpperCase()}
+                          <input
+                            aria-label="Cor do cartão"
+                            type="color"
+                            value={color}
+                            onChange={(event) => setColor(event.target.value)}
+                            className="size-9 cursor-pointer rounded-xl border-0 bg-transparent p-0"
+                          />
                         </span>
                       </label>
+                      <p className="text-xs leading-5 text-white/70">
+                        A logo e a cor também podem ser alteradas depois em Configurações.
+                      </p>
+                    </div>
+                  )}
+
+                  {step === 3 && (
+                    <div className="mt-6 space-y-5">
                       <label className="block text-sm font-semibold text-white">
                         Prêmio para quem completar
                         <input
@@ -452,23 +583,23 @@ function CreateStorePage() {
                           ))}
                         </div>
                       </fieldset>
-                      <label className="flex items-center justify-between rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm font-semibold text-white">
-                        Cor do cartão
-                        <span className="flex items-center gap-2 text-xs font-medium text-white/75">
-                          {color.toUpperCase()}
-                          <input
-                            aria-label="Cor do cartão"
-                            type="color"
-                            value={color}
-                            onChange={(event) => setColor(event.target.value)}
-                            className="size-9 cursor-pointer rounded-xl border-0 bg-transparent p-0"
-                          />
-                        </span>
-                      </label>
                     </div>
                   )}
 
-                  {step === 2 && (
+                  {step === 4 && (
+                    <div className="mt-6 space-y-4">
+                      <div className="rounded-2xl border border-white/15 bg-white/10 p-4">
+                        <p className="font-semibold text-white">{name}</p>
+                        <p className="mt-1 text-sm text-white/75">
+                          {selectedSegment.label} · {customerRange} clientes
+                          <br />
+                          {reward} · {required} carimbos
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {step === 4 && (
                     <div className="mt-6 space-y-4">
                       <div className="rounded-2xl border border-white/15 bg-white/10 p-4">
                         <p className="font-semibold text-white">{name}</p>
@@ -561,12 +692,12 @@ function CreateStorePage() {
                       </button>
                     )}
                     <button
-                      disabled={busy || (step === 2 && checkingAccess)}
+                      disabled={busy || (step === 4 && checkingAccess)}
                       className="inline-flex min-h-13 flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-b from-white to-[#edfff4] px-5 text-base font-extrabold text-[#087047] shadow-[0_8px_18px_-10px_rgba(0,32,20,0.55)] transition hover:brightness-95 disabled:cursor-wait disabled:opacity-60"
                     >
                       {busy
                         ? "Preparando sua loja…"
-                        : step === 2
+                        : step === 4
                           ? "Criar meu cartão"
                           : "Continuar"}
                       {!busy && <ArrowRight aria-hidden="true" className="size-4" />}
