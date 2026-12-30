@@ -50,6 +50,11 @@ function CustomerEntryPage() {
   const [recoveryPending, setRecoveryPending] = useState(false);
 
   useEffect(() => {
+    if (!customerCard) return;
+    void navigate({ to: "/cartao/$slug", params: { slug }, replace: true });
+  }, [customerCard, navigate, slug]);
+
+  useEffect(() => {
     if (!recoveryPending) return;
     let active = true;
     const checkApproval = async () => {
