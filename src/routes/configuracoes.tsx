@@ -1,11 +1,30 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { Gift, Star } from "lucide-react";
 import { appSupabase } from "@/lib/supabase-app";
 import { PanelFrame, PanelState } from "@/components/panel-nav";
 import { useStoreAccess } from "@/hooks/use-store-access";
 import { getOptionalFeatureStatus } from "@/lib/optional-config.server";
 
 export const Route = createFileRoute("/configuracoes")({ component: SettingsPage });
+
+const segmentIcons: Record<string, string> = {
+  cilios: "👁️",
+  unhas: "💅",
+  salao: "💇",
+  estetica: "🌷",
+  barbearia: "💈",
+  cafe: "☕",
+  padaria: "🧁",
+  restaurante: "🍔",
+  acai: "🍦",
+  roupas: "👕",
+  costura: "🧵",
+  pet: "🐾",
+  "lava-rapido": "🚙",
+  academia: "🏋️",
+  outro: "✨",
+};
 
 function describeLogoUploadError(message: string) {
   const normalized = message.toLowerCase();
@@ -114,6 +133,83 @@ function SettingsPage() {
           <p className="mt-6 rounded-xl bg-white p-5">Nenhuma loja disponível.</p>
         ) : (
           <>
+            <section className="mt-5 max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <div>
+                <h2 className="text-xl font-bold text-[#14255c]">Prévia do cartão do cliente</h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Confira como a identidade da sua loja e o prêmio aparecem no cartão digital. A
+                  imagem e o nome acompanham o que você editar abaixo.
+                </p>
+              </div>
+              <div className="mx-auto mt-5 max-w-lg [perspective:1100px]">
+                <div
+                  className="relative overflow-hidden rounded-[1.8rem] border border-white/25 p-5 text-white shadow-[0_26px_44px_-20px_rgba(14,26,56,0.55),inset_0_1px_0_rgba(255,255,255,0.32)] [transform:perspective(1100px)_rotateX(2deg)] sm:p-6"
+                  style={{ backgroundColor: store.brand_color }}
+                >
+                  <div className="pointer-events-none absolute -right-9 -top-12 size-40 rounded-full border border-white/10 bg-white/[0.04]" />
+                  <div className="relative flex items-center gap-3">
+                    {logoPreview ? (
+                      <img
+                        src={logoPreview}
+                        alt={`Prévia da logo de ${name || store.name}`}
+                        className="size-14 shrink-0 rounded-2xl border border-white/25 bg-white object-cover shadow-lg"
+                      />
+                    ) : store.logo_url && !removeLogo ? (
+                      <img
+                        src={store.logo_url}
+                        alt={`Logo de ${name || store.name}`}
+                        className="size-14 shrink-0 rounded-2xl border border-white/25 bg-white object-cover shadow-lg"
+                      />
+                    ) : (
+                      <span className="grid size-14 shrink-0 place-items-center rounded-2xl border border-white/20 bg-white/15 text-2xl shadow-lg">
+                        {segmentIcons[store.business_type] ?? "✨"}
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xl font-extrabold">{name.trim() || store.name}</p>
+                      <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-white/70">
+                        Cartão fidelidade
+                      </p>
+                    </div>
+                    <span
+                      className="grid size-11 shrink-0 place-items-center rounded-full border border-white/25 bg-white/10 text-xl"
+                      title="Segmento da loja"
+                      aria-label={`Segmento: ${store.business_type}`}
+                    >
+                      {segmentIcons[store.business_type] ?? "✨"}
+                    </span>
+                  </div>
+                  <div className="relative mt-5 rounded-2xl bg-black/15 px-3 py-4 sm:px-4">
+                    <div className="grid grid-cols-5 gap-2 sm:gap-3">
+                      {Array.from({ length: store.stamps_required }, (_, index) => (
+                        <span
+                          key={index}
+                          className="grid aspect-square max-h-12 place-items-center rounded-full bg-white/[0.08] text-white/40 shadow-[0_6px_11px_-6px_rgba(0,0,0,0.5)]"
+                        >
+                          {index === store.stamps_required - 1 ? (
+                            <Gift aria-hidden="true" className="size-7" />
+                          ) : (
+                            <Star aria-hidden="true" className="size-7 fill-current" />
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="mt-3 text-right text-xs font-medium text-white/75">
+                      0 de {store.stamps_required} carimbos
+                    </p>
+                  </div>
+                  <div className="relative mt-4 border-t border-white/15 pt-4">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/65">
+                      Prêmio ao completar
+                    </p>
+                    <p className="mt-1 text-lg font-extrabold">{store.reward_name}</p>
+                  </div>
+                </div>
+                <p className="mt-2 text-center text-xs text-slate-500">
+                  Exemplo sem carimbos · o cartão de cada cliente mostra o progresso dele
+                </p>
+              </div>
+            </section>
             {role === "owner" ? (
               <form
                 onSubmit={save}
