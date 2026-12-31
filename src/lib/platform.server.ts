@@ -247,6 +247,10 @@ export const loadAdminDashboard = createServerFn({ method: "GET" })
       },
       metrics: {
         stores: stores.length,
+        storesLoggedInToday: stores.filter((store) => {
+          const lastSignInAt = usersById.get(store.owner_id)?.last_sign_in_at;
+          return lastSignInAt ? saoPauloDateKey(new Date(lastSignInAt)) === todayInSaoPaulo : false;
+        }).length,
         trial: subscriptions.filter(
           (subscription) =>
             subscription.status === "trial" &&

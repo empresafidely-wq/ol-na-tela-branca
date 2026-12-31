@@ -19,6 +19,7 @@ type AdminDashboard = {
   settings: { trialDays: number; monthlyPrice: number };
   metrics: {
     stores: number;
+    storesLoggedInToday: number;
     trial: number;
     paid: number;
     activeSubscriptions: number;
@@ -74,6 +75,14 @@ function adminAccessMessage(result: AdminAccessResult) {
 
 function money(value: number) {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+function dateTimeSaoPaulo(value: string) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(new Date(value));
 }
 
 function AdminPage() {
@@ -352,12 +361,23 @@ function AdminPage() {
                 </p>
                 <h1 className="mt-1 text-3xl font-extrabold text-[#14255c]">Plataforma</h1>
               </div>
-              <p className="text-sm text-slate-600">{dashboard.adminEmail}</p>
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-sm text-slate-600">{dashboard.adminEmail}</p>
+                <button
+                  type="button"
+                  disabled={loading || busy}
+                  onClick={() => void load(accessToken)}
+                  className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-[#14255c] disabled:opacity-50"
+                >
+                  Atualizar dados
+                </button>
+              </div>
             </div>
 
-            <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-7">
               {[
                 ["Lojas", dashboard.metrics.stores],
+                ["Responsáveis que entraram hoje", dashboard.metrics.storesLoggedInToday],
                 ["Em teste grátis", dashboard.metrics.trial],
                 ["Planos ativos", dashboard.metrics.paid],
                 ["Planos mensais", "R$ 19,90–59,90"],
@@ -373,6 +393,11 @@ function AdminPage() {
                 </article>
               ))}
             </section>
+            <p className="mt-2 text-xs leading-5 text-slate-500">
+              “Entraram hoje” usa o último login do responsável, no horário de Brasília. Não conta
+              cada abertura da página nem os logins de atendentes. Use “Atualizar dados” para
+              consultar de novo.
+            </p>
 
             <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5">
               <div className="flex flex-wrap items-end justify-between gap-4">
@@ -553,7 +578,7 @@ function AdminPage() {
                                 <p className="text-xs font-semibold text-slate-500">Último login</p>
                                 <p className="mt-1 text-sm font-bold text-[#14255c]">
                                   {store.ownerLastSignInAt
-                                    ? new Date(store.ownerLastSignInAt).toLocaleString("pt-BR")
+                                    ? dateTimeSaoPaulo(store.ownerLastSignInAt)
                                     : "Ainda não entrou"}
                                 </p>
                                 {store.ownerLoggedInToday && (
