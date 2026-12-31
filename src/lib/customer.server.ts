@@ -215,8 +215,19 @@ export const requestCustomerStamp = createServerFn({ method: "POST" })
         configured: true as const,
         error: "Este aparelho não tem acesso. Recupere o cartão com a loja.",
       };
+    const sessionHash = await hash(token);
+    const { error: expireError } = await client.rpc("customer_expire_stamp_requests", {
+      p_session_hash: sessionHash,
+    });
+    if (expireError) {
+      return {
+        configured: true as const,
+        requestId: null,
+        error: expireError.message,
+      };
+    }
     const { data: requestId, error } = await client.rpc("customer_request_stamp", {
-      p_session_hash: await hash(token),
+      p_session_hash: sessionHash,
       p_request_id: crypto.randomUUID(),
     });
     return {

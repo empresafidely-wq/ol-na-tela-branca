@@ -1091,6 +1091,10 @@ export type Database = {
         Args: { p_request_id: string; p_session_hash: string }
         Returns: string
       }
+      customer_expire_stamp_requests: {
+        Args: { p_session_hash: string }
+        Returns: number
+      }
       customer_set_promotions: {
         Args: {
           p_accepted: boolean

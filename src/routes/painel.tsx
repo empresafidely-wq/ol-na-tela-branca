@@ -242,6 +242,11 @@ function DashboardPage() {
           });
     setBusyId("");
     if (result.error) setNotice(result.error.message);
+    else if (
+      request.kind === "stamp" &&
+      (result.data as { expired?: boolean } | null)?.expired === true
+    )
+      setNotice("O pedido venceu. O cliente já pode solicitar novamente.");
     else if (request.kind === "recovery" && approve && result.data === false)
       setNotice(
         "Número incorreto. Confira o que o cliente informou; após três tentativas o pedido é cancelado.",
