@@ -117,6 +117,7 @@ function CreateStorePage() {
   const [signedIn, setSignedIn] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(true);
   const [existingStore, setExistingStore] = useState(false);
+  const [accessCheckError, setAccessCheckError] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -136,16 +137,23 @@ function CreateStorePage() {
       } = await appSupabase.auth.getUser();
       setSignedIn(Boolean(user));
       if (user) {
-        const { data: store } = await appSupabase
+        const { data: store, error } = await appSupabase
           .from("stores")
           .select("id")
           .limit(1)
           .maybeSingle();
+        setAccessCheckError(Boolean(error));
         setExistingStore(Boolean(store));
       }
       setCheckingAccess(false);
     })();
   }, []);
+
+  useEffect(() => {
+    if (!existingStore || checkingAccess) return;
+    window.sessionStorage.removeItem(draftKey);
+    void navigate({ href: "/painel", replace: true });
+  }, [checkingAccess, existingStore, navigate]);
 
   useEffect(() => {
     if (!logoFile) {
@@ -218,6 +226,26 @@ function CreateStorePage() {
       }
       setSignedIn(true);
     }
+    // Sign-in can happen inside this flow, after the first page check ran.
+    // Recheck before writing so an account with a store goes to its panel.
+    const { data: visibleStore, error: storeLookupError } = await appSupabase
+      .from("stores")
+      .select("id")
+      .limit(1)
+      .maybeSingle();
+    if (storeLookupError) {
+      setBusy(false);
+      setMessage(
+        "Não consegui confirmar se esta conta já tem uma loja. Atualize a página ou entre no painel antes de tentar criar outra.",
+      );
+      return;
+    }
+    if (visibleStore) {
+      window.sessionStorage.removeItem(draftKey);
+      setBusy(false);
+      await navigate({ href: "/painel", replace: true });
+      return;
+    }
     const { error: contactError } = await appSupabase.auth.updateUser({
       data: { whatsapp: normalizedWhatsapp },
     });
@@ -241,13 +269,17 @@ function CreateStorePage() {
       p_utm_content: params.get("utm_content"),
     });
     if (error) {
+      if (error.message.includes("owner already has a store")) {
+        window.sessionStorage.removeItem(draftKey);
+        setBusy(false);
+        await navigate({ href: "/painel", replace: true });
+        return;
+      }
       setBusy(false);
       setMessage(
-        error.message.includes("owner already has a store")
-          ? "Este e-mail já está vinculado a uma loja. Entre no painel para continuar usando sua loja e escolher um plano maior."
-          : error.message.includes("duplicate key")
-            ? "Esse endereço de loja já está em uso. Altere o nome e tente novamente."
-            : errorMessage(error),
+        error.message.includes("duplicate key")
+          ? "Esse endereço de loja já está em uso. Altere o nome e tente novamente."
+          : errorMessage(error),
       );
       return;
     }
@@ -315,6 +347,28 @@ function CreateStorePage() {
             className="mt-7 inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-white to-[#edfff4] px-5 font-extrabold text-[#087047] shadow-lg transition hover:brightness-95"
           >
             Entrar na minha loja
+            <ArrowRight aria-hidden="true" className="size-4" />
+          </Link>
+        </section>
+      </main>
+    );
+  }
+
+  if (accessCheckError) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-gradient-to-br from-[#18a567] via-[#07834f] to-[#77b84f] px-4 py-8 text-white">
+        <section className="w-full max-w-xl rounded-[2rem] border border-white/20 bg-[#087047]/80 p-6 shadow-2xl sm:p-9">
+          <BrandMark />
+          <h1 className="mt-6 text-2xl font-extrabold">Não consegui verificar sua loja.</h1>
+          <p className="mt-3 leading-7 text-white/85">
+            Para evitar criar uma loja duplicada, entre no painel ou atualize esta página antes de
+            continuar.
+          </p>
+          <Link
+            to="/painel"
+            className="mt-7 inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-white to-[#edfff4] px-5 font-extrabold text-[#087047] shadow-lg transition hover:brightness-95"
+          >
+            Abrir meu painel
             <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         </section>
@@ -777,7 +831,8 @@ function CreateStorePage() {
                       )}
                       {signedIn && !checkingAccess && (
                         <p className="rounded-2xl bg-white/10 p-4 text-sm text-white">
-                          Seu acesso já está conectado. A loja será criada nesta conta.
+                          Sua conta está conectada. Vamos confirmar se ela já tem uma loja antes de
+                          continuar.
                         </p>
                       )}
                       <label className="flex items-start gap-3 rounded-2xl border border-white/20 p-4 text-sm leading-6 text-white/85">
